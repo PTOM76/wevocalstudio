@@ -250,14 +250,12 @@ export function settingsPages({ draft, set, t, onClose, go, project }: { draft: 
         </Group>
       </>
     ),
-    plugins: (
-      <>
-        <PluginsSection />
-        <Group title={t('settings.groupVst')}>
-          {S('autoBypass')}
-          {S('vstGuiWorker')}
-        </Group>
-      </>
+    plugins: <PluginsSection />,
+    vst: (
+      <Group title={t('settings.groupVst')}>
+        {S('autoBypass')}
+        {S('vstGuiWorker')}
+      </Group>
     ),
     data: (
       <Group title={t('settings.groupData')}>

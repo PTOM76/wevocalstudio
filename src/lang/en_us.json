@@ -407,6 +407,7 @@
   "settings.f0Loose": "Loose (picks up breathy voice)",
   "settings.f0SilenceDb": "Silence below",
   "settings.cat.diagnose": "Diagnostics",
+  "settings.cat.vst": "VST",
   "settings.groupDiagnose": "Vocal extraction diagnostics",
   "settings.extractDiagnose": "Vocal extraction diagnostics",
   "settings.extractDiagnoseHelp": "Checks on this device why extraction runs out of memory. Select and copy the result to report it",

@@ -32,15 +32,15 @@ export const debugAudio = defineItems('debugAudio', {
   playbackSession: check(true, { label: 'settings.playbackSession', help: 'settings.playbackSessionHelp' }),
 })
 
-/** 「開発者向け」→「試験的機能」 */
-/** 設定の「プラグイン」のページ（VST の動かし方） */
-export const plugins = defineItems('plugins', {
+/** 「プラグイン」→「VST」（VST の動かし方） */
+export const vst = defineItems('vst', {
   // 重いプラグイン（VST など）を、再生中に自動で素通しにする（WeVocalSynth と同じ。オフなら途切れても掛け続ける。止まったときと出力が壊れたときは常に素通し）
   autoBypass: check(true, { label: 'settings.autoBypass', help: 'settings.autoBypassHelp' }),
   // VST の画面を Worker で動かす（初めて開くときに画面が固まらない。オフならページのスレッドで動かす）
   vstGuiWorker: check(true, { label: 'settings.vstGuiWorker', help: 'settings.vstGuiWorkerHelp' }),
 })
 
+/** 「開発者向け」→「試験的機能」 */
 export const experimental = defineItems('experimental', {
   // 試験的な処理方式（SMS）を選択肢に表示する（WeVocalSynth と同じ）
   showExperimentalAlgorithms: check(false, { label: 'settings.showExperimentalAlgorithms', help: 'settings.showExperimentalAlgorithmsHelp' }),
