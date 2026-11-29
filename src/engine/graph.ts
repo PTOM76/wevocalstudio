@@ -1,8 +1,7 @@
 // 再生と書き出しの音のグラフ。トラックごとのミキサー、FX の列、パン、メーター、マスターをつなぎ、プロジェクトの変更に合わせて組み替える
 import { FADE, midiSig, setParam, trackLatency, volumeSteps } from './params'
 import { controlEvents, noteEvents } from './midiEvents'
-import { clipFor } from '../dsp/pitch'
-import { samplerShifts } from '../dsp/samplerPitch'
+import { pitchedClips } from './samplerClips'
 import { createInstrument, findInstrument, type InstrumentInstance } from 'wevocal-lib'
 import { automatedSlots, createFxChain, hasAutomation, type ChainOptions, createLimitedOutput, type Clip, type FxChain } from 'wevocal-lib'
 import { clipId, Mixers, voicesOf } from '../mixer/mixer'
@@ -524,13 +523,7 @@ export class Graph {
 
 }
 
-/** サンプラーのフォルマント保持: 音符の高さに合わせて作り終えた音（高さごと）。作っている途中の高さは含めない（速度を変えて鳴らす） */
+/** サンプラーのフォルマント保持: 音符の高さに合わせて作り終えた音（高さごと） */
 function pitchedSamples(p: Project, t: Track) {
-  const out: Record<number, { channels: Float32Array[]; sampleRate: number }> = {}
-  for (const s of samplerShifts(p)) {
-    const source = s.track === t.id ? p.sources.find((x) => x.id === s.block.source) : undefined
-    const made = source && clipFor(s.block, source)
-    if (made) out[s.pitch] = { channels: made.clip.channels, sampleRate: made.clip.sampleRate }
-  }
-  return out
+  return Object.fromEntries(Object.entries(pitchedClips(p, t)).map(([k, c]) => [k, { channels: c.channels, sampleRate: c.sampleRate }]))
 }

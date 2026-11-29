@@ -147,6 +147,7 @@ scope.onmessage = (e) => {
     t.stream.setGain(m.gain)
     t.stream.setVoices(m.voices, now() / sampleRate, m.smooth)
     try {
+      t.stream.setInstrument(m.instrument)
       t.stream.setKids(m.kids ?? [], now() / sampleRate, m.smooth)
     } catch (err) {
       scope.postMessage({ type: 'failed', id: m.id, error: String(err) })

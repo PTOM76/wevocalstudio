@@ -1,14 +1,17 @@
 // 先を走る方式のメインスレッドの側。Worker（stream.worker.ts）と、トラックごとの読むだけのノードを組み、プロジェクトの変更を送る（memo/anticipate-stream.md）
-import { migrateValues, type Clip, type FxSlot } from 'wevocal-lib'
+import { findInstrument, migrateValues, type Clip, type FxSlot } from 'wevocal-lib'
+import { processorName } from 'wevocal-lib/stream'
 import { prerollOf } from '../anticipate'
 import { piecesFor } from '../dsp/pitch'
 import { channelsFor, clipId, voicesOf } from '../mixer/mixer'
 import type { Voice } from '../mixer/types'
+import { controlEvents, noteEvents } from '../engine/midiEvents'
 import { volumeSteps } from '../engine/params'
-import { audible, dbToGain, descendants, liveSlots, midiBlocks, type Project, type Track } from '../project'
+import { pitchedClips } from '../engine/samplerClips'
+import { audible, bakedTracks, dbToGain, descendants, liveSlots, type Project, type Track } from '../project'
 import type { StreamSlot } from './trackStream'
 import { isHeavyWorkerFx, streamPrefix, workerFx } from './streamPrefix'
-import type { ReaderControl, ReaderEvent, StreamEvent, StreamKid, StreamMessage } from './types'
+import type { ReaderControl, ReaderEvent, StreamEvent, StreamInstrument, StreamKid, StreamMessage } from './types'
 import readerUrl from './stream.reader.worklet.ts?worker&url'
 
 /** 再生位置を Worker に知らせる間隔（ミリ秒） */
@@ -43,9 +46,35 @@ function streamSlots(t: Track, sampleRate: number): { slots: StreamSlot[]; sourc
   return { slots: slotsOf(head, sampleRate, sources), sources }
 }
 
-/** 子のトラックを Worker で計算できるか（FX が全部 Worker で動かせて、音源、MIDI ブロック、センドが無い） */
-function kidOk(p: Project, t: Track) {
-  return !t.instrument && !t.sends?.length && !midiBlocks(p).some((b) => b.track === t.id) && streamPrefix(t) === liveSlots(t).length
+/** 音源を Worker で鳴らせるか（無いか、processor 方式の音源） */
+const instrumentOk = (t: Track) => !t.instrument || !!findInstrument(t.instrument.plugin)?.pkg.processor
+
+/** 子のトラックを Worker で計算できるか（FX が全部 Worker で動かせて、音源が processor 方式で、センドが無い） */
+function kidOk(t: Track) {
+  return instrumentOk(t) && !t.sends?.length && streamPrefix(t) === liveSlots(t).length
+}
+
+/** トラックの音源を Worker に送る形にする（ソースは sources に、サンプラーの音は used に集める）。フリーズしたトラックの音符は書き出した音に入っているので鳴らさない */
+function instrumentOf(p: Project, t: Track, used: Map<number, Clip>, sources: Sources): StreamInstrument | null {
+  const spec = t.instrument
+  const plugin = spec && !bakedTracks(p).has(t.id) ? findInstrument(spec.plugin) : undefined
+  if (!spec || !plugin?.pkg.processor) return null
+  const key = `${plugin.manifest.id}@${plugin.manifest.version}@instrument`
+  sources.set(key, { source: plugin.pkg.processor, assets: {} })
+  const idOf = (c: Clip) => {
+    used.set(clipId(c), c)
+    return clipId(c)
+  }
+  const src = spec.sample ? p.sources.find((s) => s.id === spec.sample) : undefined
+  return {
+    key,
+    name: processorName(plugin.manifest.id),
+    values: spec.values,
+    notes: noteEvents(p, t.id, -Infinity, Infinity, 0),
+    controls: controlEvents(p, t.id, -Infinity, Infinity, 0),
+    sample: src ? idOf(src.clip) : null,
+    samples: Object.fromEntries(Object.entries(pitchedClips(p, t)).map(([pitch, c]) => [pitch, idOf(c)])),
+  }
 }
 
 /** FX の項目を、Worker で動かす形にする（大きいものは sources に集める） */
@@ -74,7 +103,7 @@ function slotsOf(head: FxSlot[], sampleRate: number, sources: Sources): StreamSl
  * 子のトラックがあれば、子も Worker で計算して親の声に混ぜる（子孫はどれも kidOk）
  */
 export function streamable(p: Project, t: Track, sampleRate: number): boolean {
-  return descendants(p, t).every((d) => kidOk(p, d)) && !t.instrument && !midiBlocks(p).some((b) => b.track === t.id) && !!streamSlots(t, sampleRate)?.slots.length
+  return descendants(p, t).every(kidOk) && instrumentOk(t) && !!streamSlots(t, sampleRate)?.slots.length
 }
 
 /** トラックの声（曲の秒。起点 0）と、使う音のデータ */
@@ -279,8 +308,9 @@ export class StreamHost {
     const kidsOf = (parent: Track): StreamKid[] =>
       p.tracks
         .filter((k) => k.parent === parent.id)
-        .map((k) => ({ gain: audible(p, k) ? dbToGain(k.volume) * (k.invert ? -1 : 1) : 0, pan: k.pan, slots: slotsOf(liveSlots(k), this.ctx.sampleRate, kidSources), voices: trackVoices(p, k, used), kids: kidsOf(k) }))
+        .map((k) => ({ gain: audible(p, k) ? dbToGain(k.volume) * (k.invert ? -1 : 1) : 0, pan: k.pan, slots: slotsOf(liveSlots(k), this.ctx.sampleRate, kidSources), voices: trackVoices(p, k, used), instrument: instrumentOf(p, k, used, kidSources), kids: kidsOf(k) }))
     const kids = kidsOf(t)
+    const instrument = instrumentOf(p, t, used, kidSources)
     for (const [key, { source, assets }] of kidSources)
       if (!w.sources.has(key) || (!w.sources.get(key) && assets.snap)) {
         w.worker.postMessage({ type: 'source', key, source, assets } satisfies StreamMessage)
@@ -294,8 +324,8 @@ export class StreamHost {
       }
     const gain = audible(p, t) ? dbToGain(t.volume) * (t.invert ? -1 : 1) : 0
     // プラグインの状態は別に比べる（プラグインが知らせた状態が戻ってきただけで、作ってある先を捨てないように）
-    const kidSig = (ks: StreamKid[]): unknown => ks.map((k) => [k.gain, k.pan, k.slots.map(({ options: _o, ...s }) => s), k.voices.map((v) => v.key + v.sig), kidSig(k.kids)])
-    const sig = JSON.stringify([gain, made.slots.map(({ options: _o, ...s }) => s), voices.map((v) => v.key + v.sig), kidSig(kids)])
+    const kidSig = (ks: StreamKid[]): unknown => ks.map((k) => [k.gain, k.pan, k.slots.map(({ options: _o, ...s }) => s), k.voices.map((v) => v.key + v.sig), k.instrument ?? null, kidSig(k.kids)])
+    const sig = JSON.stringify([gain, made.slots.map(({ options: _o, ...s }) => s), voices.map((v) => v.key + v.sig), instrument, kidSig(kids)])
     const states = JSON.stringify(made.slots.map((s) => s.options.state ?? null))
     let port: MessagePort | undefined
     if (!this.readers.has(id)) {
@@ -318,6 +348,6 @@ export class StreamHost {
     const last = this.sent.get(id)
     if (!port && last?.sig === sig && last.states === states) return
     this.sent.set(id, { sig, states })
-    w.worker.postMessage({ type: 'track', id, gain, slots: made.slots, voices, kids, smooth, rewind: smooth && last?.sig !== sig, preroll: prerollOf(p, t), port } satisfies StreamMessage, port ? [port] : [])
+    w.worker.postMessage({ type: 'track', id, gain, slots: made.slots, voices, instrument, kids, smooth, rewind: smooth && last?.sig !== sig, preroll: prerollOf(p, t), port } satisfies StreamMessage, port ? [port] : [])
   }
 }

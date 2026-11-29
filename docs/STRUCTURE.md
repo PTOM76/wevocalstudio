@@ -136,6 +136,7 @@ src/engine/
   params.ts  音のグラフと再生で共通に使う定数と補助の関数（つなぎの時間、遅れ、つまみへの書き込み、音量エンベロープの展開）
   player.ts  再生。位置は AudioContext の時計から求め、グラフを組んで鳴らす（先に作った音、鍵盤の音の試聴を含む）
   render.ts  書き出し用の描画（全体、1 本のトラック、先に作って鳴らすためのかたまり）。再生と同じミキサーとグラフで作る
+  samplerClips.ts  サンプラーのフォルマント保持で、音符の高さに合わせて作り終えた音（高さごとの Clip）。再生のノード（graph.ts）と先を走る方式（streamHost.ts）で使う
 
 src/exchange/
   dawproject.test.ts  dawproject.ts のテスト（XML の形、入れ子のトラック、伸縮の対応点、音符）
@@ -226,6 +227,8 @@ src/stream/
   stream.reader.worklet.ts  読むだけのノード（AudioWorklet）。先を走る Worker が作った音を、曲の今の位置の所だけ出す。足りなければ無音にして、メインに知らせる
   stream.worker.ts  先を走る Worker。トラックごとに TrackStream を持ち、再生位置の AHEAD 先まで作り続けて、読むだけのノード（stream.reader.worklet.ts）へ送る（memo/anticipate-stream.md）
   streamHost.ts  先を走る方式のメインスレッドの側。Worker（stream.worker.ts）と、トラックごとの読むだけのノードを組み、プロジェクトの変更を送る（memo/anticipate-stream.md）
+  streamInstrument.test.ts  streamInstrument.ts のテスト（標準のシンセを Worker の代わりのスコープで鳴らす）
+  streamInstrument.ts  先を走る Worker の中の、トラックの音源（processor 方式）。作る位置が飛んだら（再生の開始、編集での作り直し）、その位置から先の音符で processor を作り直す
   streamPrefix.ts  先を走る方式で、FX の列のどこまでを Worker で掛けるか（memo/anticipate-stream.md）。再生のノード（graph.ts）からも使うので、Worker の読み込みを含まない小さなファイルにする
   trackStream.test.ts  trackStream.ts のテスト（SDK の見本の processor を通した 1 本のトラックの計算）
   trackStream.ts  先を走る Worker の中の、1 本のトラックの計算（声を足す → 音量 → processor の列）。128 サンプルずつ、曲の時刻で進める。Web Audio を知らない（memo/anticipate-stream.md）

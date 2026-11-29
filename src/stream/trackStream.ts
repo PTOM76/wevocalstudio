@@ -3,7 +3,8 @@ import { autoValueAt, clampParam, ProcessorRunner, QUANTUM, SMOOTH, setFrame } f
 import type { ParamDef } from 'wevocal-lib'
 import { mixInto, nextVoices, type ClipStore, type Live } from '../mixer/mixCore'
 import type { Voice } from '../mixer/types'
-import type { StreamKid } from './types'
+import { InstrumentStream } from './streamInstrument'
+import type { StreamInstrument, StreamKid } from './types'
 
 /** processor の列の 1 項目（メインスレッドが FX の項目から作って送る） */
 export interface StreamSlot {
@@ -48,11 +49,20 @@ export class TrackStream {
   /** プラグインが状態を保存したいとき（項目の番号、base64）。メインの FX の項目に入れてもらう */
   onState: ((index: number, state: string) => void) | null = null
 
+  /** トラックの音源（あれば声と一緒に足す） */
+  private readonly inst: InstrumentStream
+
   constructor(sampleRate: number, clips: ClipStore, assets: ReadonlyMap<string, Record<string, unknown>> = new Map()) {
     this.sampleRate = sampleRate
     this.clips = clips
     this.assets = assets
     this.k = 1 - Math.exp(-1 / (SMOOTH * sampleRate))
+    this.inst = new InstrumentStream(sampleRate, clips)
+  }
+
+  /** 音源（無ければ null） */
+  setInstrument(spec: StreamInstrument | null | undefined) {
+    this.inst.set(spec)
   }
 
   /** 声を差し替える（時刻は曲の秒）。smooth なら、途中から始まる声をフェードインする */
@@ -71,6 +81,7 @@ export class TrackStream {
       kid.stream.setSlots(k.slots)
       kid.stream.setGain(k.gain)
       kid.stream.setVoices(k.voices, now, smooth)
+      kid.stream.setInstrument(k.instrument)
       kid.stream.setKids(k.kids, now, smooth)
     })
   }
@@ -123,6 +134,7 @@ export class TrackStream {
       setTimeout(() => port.close(), 0)
     }
     this.stages = []
+    this.inst.dispose()
     for (const k of this.kids) k.stream.dispose()
     this.kids = []
   }
@@ -135,6 +147,7 @@ export class TrackStream {
     L.fill(0)
     R.fill(0)
     mixInto(this.live, this.clips, t, this.sampleRate, L, R, 0)
+    this.inst.render(frame, L, R)
     // 子のトラック（子の音量と FX を掛けた音に、StereoPannerNode と同じ式でパンを掛けて足す）
     for (const k of this.kids) {
       k.stream.render(frame, k.L, k.R)

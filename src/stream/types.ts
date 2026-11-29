@@ -1,13 +1,29 @@
 // 先を走る Worker（stream.worker.ts）と、読むだけのノード（stream.reader.worklet.ts）とのやり取りの形。時刻は曲のサンプル位置
+import type { ControlEvent, NoteEvent } from 'wevocal-lib'
 import type { Voice } from '../mixer/types'
 import type { StreamSlot } from './trackStream'
 
-/** 子のトラック（親の声に混ぜてから親の FX を掛ける）。音量、パン、FX、声、さらに子 */
+/** トラックの音源（processor 方式）。音符とコントロールの時刻は曲の秒。サンプラーの音は送った音のデータ（clip）の id */
+export interface StreamInstrument {
+  /** 送ったソースの見分け */
+  key: string
+  /** registerProcessor の名前 */
+  name: string
+  values: Record<string, number>
+  notes: NoteEvent[]
+  controls: ControlEvent[]
+  sample: number | null
+  /** 音符の高さ → clip の id（フォルマント保持で作った音） */
+  samples: Record<number, number>
+}
+
+/** 子のトラック（親の声に混ぜてから親の FX を掛ける）。音量、パン、FX、声、音源、さらに子 */
 export interface StreamKid {
   gain: number
   pan: number
   slots: StreamSlot[]
   voices: Voice[]
+  instrument?: StreamInstrument | null
   kids: StreamKid[]
 }
 
@@ -22,7 +38,7 @@ export type StreamMessage =
    * トラックの今の値（初めてのときは、読むだけのノードへ送る port を付ける）。smooth は途中から始まる声をフェードインする、
    * rewind は作ってある先を捨てて作り直す（プラグインの状態だけが変わったときは作り直さない）。preroll は始める前に流す長さ（秒。余韻の長さ）
    */
-  | { type: 'track'; id: string; gain: number; slots: StreamSlot[]; voices: Voice[]; kids?: StreamKid[]; smooth: boolean; rewind: boolean; preroll: number; port?: MessagePort }
+  | { type: 'track'; id: string; gain: number; slots: StreamSlot[]; voices: Voice[]; instrument?: StreamInstrument | null; kids?: StreamKid[]; smooth: boolean; rewind: boolean; preroll: number; port?: MessagePort }
   | { type: 'remove'; id: string }
   /** 作り始める。pos を受け取るまでは位置を進めない（再生が始まる時刻はあとで決まる） */
   | { type: 'play'; frame: number }
