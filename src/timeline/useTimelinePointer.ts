@@ -428,7 +428,8 @@ export function useTimelinePointer(o: {
       if (Math.abs(x - r.x) < 3) return
       if (touchRange.current) touchRange.current.moved = true
       const snapped = gridAt(x, e.shiftKey)
-      doc.setRange({ start: Math.min(r.t, snapped), end: Math.max(r.t, snapped) })
+      // 始点と終点が同じ時刻なら範囲にしない
+      doc.setRange(snapped === r.t ? null : { start: Math.min(r.t, snapped), end: Math.max(r.t, snapped) })
       return
     }
     const d = drag.current
@@ -477,7 +478,7 @@ export function useTimelinePointer(o: {
       setBox(null)
     }
     // 範囲を作らずに離したら、再生位置だけを動かす（範囲は残す。REAPER の時間選択と同じ。従来の扱いでは範囲を外す）
-    if (rangeDrag.current && Math.abs(local(e).x - rangeDrag.current.x) < 3) {
+    if (rangeDrag.current && (Math.abs(local(e).x - rangeDrag.current.x) < 3 || gridAt(local(e).x, e.shiftKey) === rangeDrag.current.t)) {
       if (p.classicRange) doc.setRange(null)
       p.onSeek(gridAt(rangeDrag.current.x, e.shiftKey))
     }
