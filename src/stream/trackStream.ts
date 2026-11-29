@@ -6,7 +6,7 @@ import type { Voice } from '../mixer/types'
 import { InstrumentStream } from './streamInstrument'
 import type { StreamInstrument, StreamKid } from './types'
 
-/** ネイティブ側の VST に一度に送る長さの上限（Worker の BLOCK と同じ） */
+/** ネイティブ側の VST の 1 回の処理の長さ（プラグインに伝えるブロックの大きさ。長く送ったときはネイティブ側で分ける） */
 const NATIVE_BLOCK = 1024
 
 /** processor の列の 1 項目（メインスレッドが FX の項目から作って送る） */

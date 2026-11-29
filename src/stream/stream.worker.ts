@@ -9,7 +9,9 @@ const AHEAD = 1.5
 /** 編集したあと、作り直し始める位置の、再生位置からの余裕（秒。読む側に届くまでの分） */
 const SAFE = 0.08
 /** 1 回に送る長さ（サンプル。QUANTUM の倍数） */
-const BLOCK = QUANTUM * 8
+let BLOCK = QUANTUM * 8
+/** ネイティブ版の 1 回に送る長さ（ネイティブの VST の呼び出しは 1 回に約 3 ms かかるので、まとめて呼ぶ回数を減らす） */
+const NATIVE_BLOCK = QUANTUM * 32
 /** この長さ（秒）を作るごとに、重さ（計算にかかった時間 / 音の長さ）をメインに知らせる */
 const LOAD_EVERY = 1
 
@@ -117,7 +119,8 @@ scope.onmessage = (e) => {
   if (m.type === 'init') {
     sampleRate = m.sampleRate
     installScope(sampleRate)
-    setNativeVst(!!m.native)
+    setNativeVst(m.native ?? null)
+    if (m.native) BLOCK = NATIVE_BLOCK
   } else if (m.type === 'source') {
     const had = assets.get(m.key)
     if (!had) {

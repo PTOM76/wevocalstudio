@@ -1,5 +1,5 @@
 // 先を走る方式のメインスレッドの側。Worker（stream.worker.ts）と、トラックごとの読むだけのノードを組み、プロジェクトの変更を送る（memo/anticipate-stream.md）
-import { findInstrument, isNative, migrateValues, type Clip, type FxSlot } from 'wevocal-lib'
+import { findInstrument, migrateValues, nativeServer, type Clip, type FxSlot, type NativeServer } from 'wevocal-lib'
 import { processorName } from 'wevocal-lib/stream'
 import { prerollOf } from '../anticipate'
 import { piecesFor } from '../dsp/pitch'
@@ -158,6 +158,9 @@ export class StreamHost {
     for (const w of this.workers) w.worker.postMessage(m)
   }
 
+  /** ネイティブ版の、音の処理を呼ぶ窓口（調べる前は undefined、無ければ null） */
+  private native: NativeServer | null | undefined = undefined
+
   /** Worker の数（設定。0 なら自動）。変えたら、次に再生を始めるときに作り直す */
   workerCount = 0
 
@@ -187,7 +190,7 @@ export class StreamHost {
           this.onGiveUp?.(e.data.id)
         }
       }
-      worker.postMessage({ type: 'init', sampleRate: this.ctx.sampleRate, native: isNative() } satisfies StreamMessage)
+      worker.postMessage({ type: 'init', sampleRate: this.ctx.sampleRate, native: this.native } satisfies StreamMessage)
       this.workers.push({ worker, sources: new Map(), clips: new Set() })
     }
   }
@@ -225,6 +228,8 @@ export class StreamHost {
    */
   async prepare(p: Project, ids: string[], from: number, wait: number) {
     await loadReader(this.ctx)
+    // ネイティブ版は、VST をネイティブ側で動かす（窓口の場所を Worker に渡す）
+    if (this.native === undefined) this.native = await nativeServer()
     this.ensureWorker()
     // 重い順に割り振る（どの Worker も合計が偏らないように。止めたときに受け持ちは外してある）
     for (const id of [...ids].sort((a, b) => this.loadOf(p, b) - this.loadOf(p, a))) this.syncTrack(p, id, false)

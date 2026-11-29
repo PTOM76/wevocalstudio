@@ -20,3 +20,7 @@ log = "0.4"
 tauri = { version = "2.13.0" }
 tauri-plugin-log = "2"
 wevocal-native = { path = "../wevocal-lib/native" }
+
+# 開発ビルドでも、音の処理（VST の呼び出し）は最適化する
+[profile.dev.package.wevocal-native]
+opt-level = 3

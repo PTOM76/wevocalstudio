@@ -1,5 +1,5 @@
 // 先を走る Worker（stream.worker.ts）と、読むだけのノード（stream.reader.worklet.ts）とのやり取りの形。時刻は曲のサンプル位置
-import type { ControlEvent, NoteEvent } from 'wevocal-lib'
+import type { ControlEvent, NativeServer, NoteEvent } from 'wevocal-lib'
 import type { Voice } from '../mixer/types'
 import type { StreamSlot } from './trackStream'
 
@@ -29,7 +29,7 @@ export interface StreamKid {
 
 /** メイン → Worker */
 export type StreamMessage =
-  | { type: 'init'; sampleRate: number; native?: boolean }
+  | { type: 'init'; sampleRate: number; native?: NativeServer | null }
   /** プラグインごとに 1 回だけ送るもの（processor のソースと、processor に渡す大きいもの: wasm、VST の dll と写し） */
   | { type: 'source'; key: string; source: string; assets: Record<string, unknown> }
   | { type: 'clip'; id: number; sampleRate: number; channels: Float32Array[] }
