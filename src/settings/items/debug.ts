@@ -54,6 +54,8 @@ export const experimental = defineItems('experimental', {
   anticipativeFx: check(false, { label: 'settings.anticipativeFx', help: 'settings.anticipativeFxHelp' }),
   // 先に計算するトラックのうち、FX が外から足した wevocal の processor だけのものは、同じプラグインを途切れずに再生位置の少し先で動かし続ける（試験的。memo/anticipate-stream.md）
   anticipateStream: check(false, { label: 'settings.anticipateStream', help: 'settings.anticipateStreamHelp' }),
+  // 途切れずに先を計算する方式の Worker の数（0 で自動。CPU のコア数から画面と音の出力の分の 2 を引いた数）
+  streamWorkers: number(0, { label: 'settings.streamWorkers', help: 'settings.streamWorkersHelp', min: 0, max: 32, step: 1 }),
   // 止めている間も、カーソルから先の音を作っておく（オフなら再生中だけ。CPU を使うので、電池を気にするとき用）
   anticipateWhileStopped: check(true, { label: 'settings.anticipateWhileStopped', help: 'settings.anticipateWhileStoppedHelp' }),
   // 先に計算した音を、再生をまたいで取っておく量（MB。0 で取っておかない。memo/fx-cache.md）

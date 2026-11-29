@@ -20,8 +20,8 @@ const GIVE_UP = 12
 /** 鳴らし始めてから、最初の分がこれより長く届かなければ（秒）、このトラックはやめてノードで鳴らす（助走が終わらないほど重いとき） */
 const FIRST_LIMIT = 5
 
-/** Worker の数（トラックを割り振る。1 つだと CPU のコアを 1 つしか使えず、重いトラックが 2 本あると足りなくなる）。画面と音の出力の分の 2 コアを残す */
-const WORKERS = Math.max(1, Math.min(4, (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 2) - 2))
+/** 自動のときの Worker の数（トラックを割り振る。1 つだと CPU のコアを 1 つしか使えず、重いトラックが 2 本あると足りなくなる）。画面と音の出力の分の 2 コアを残す */
+const autoWorkers = () => Math.max(1, Math.min(16, (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 2) - 2))
 /** まだ測っていないトラックの重さの見積もり（VST を含むか、ほかの processor だけか。計算にかかる時間 / 音の長さ） */
 const GUESS_VST = 0.5
 const GUESS_OTHER = 0.1
@@ -129,9 +129,17 @@ export class StreamHost {
     for (const w of this.workers) w.worker.postMessage(m)
   }
 
+  /** Worker の数（設定。0 なら自動）。変えたら、次に再生を始めるときに作り直す */
+  workerCount = 0
+
   private ensureWorker() {
-    if (this.workers.length) return
-    for (let k = 0; k < WORKERS; k++) {
+    const want = this.workerCount > 0 ? this.workerCount : autoWorkers()
+    if (this.workers.length === want) return
+    // 数が変わった（止めているので受け持ちは無い）。作り直す
+    for (const w of this.workers) w.worker.terminate()
+    this.workers.length = 0
+    this.owner.clear()
+    for (let k = 0; k < want; k++) {
       const worker = new Worker(new URL('./stream.worker.ts', import.meta.url), { type: 'module' })
       worker.onmessage = (e: MessageEvent<StreamEvent>) => {
         if (e.data.type === 'ready') {

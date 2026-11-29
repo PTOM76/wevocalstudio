@@ -43,6 +43,8 @@ export class Player {
   anticipative = false
   /** 先に計算するトラックのうち、できるものは、同じプラグインを途切れずに先で動かし続ける方式にする（試験的。memo/anticipate-stream.md） */
   anticipativeStream = false
+  /** 先を走る方式の Worker の数（0 で自動） */
+  streamWorkers = 0
   /** 先を走る方式の Worker と、読むだけのノード（使うときに作り、止めても残す） */
   private stream: StreamHost | null = null
   /** 止めている間も先に作っておく（設定。オフなら再生中だけ） */
@@ -123,6 +125,7 @@ export class Player {
     const streamed = this.anticipativeStream ? first.filter((t) => streamable(p, t, ctx.sampleRate)) : []
     const chunked = first.filter((t) => !streamed.includes(t))
     if (streamed.length) this.antInfo += ` / stream ${streamed.length}`
+    if (streamed.length) this.streamHost(ctx).workerCount = this.streamWorkers
     const streaming = streamed.length ? this.streamHost(ctx).prepare(p, streamed.map((t) => t.id), from, STREAM_WAIT) : null
     const prime = chunked.map((t) =>
       this.makeChunk(p, t.id, k0).then(
