@@ -50,6 +50,11 @@ pub fn run() {
             if let Err(e) = host.start_server() {
                 log::warn!("native server: {e}");
             }
+            // 32 ビットの VST を動かす子のプロセス（インストールしたものは resources、開発中は lib のビルド先）
+            let vst32 = [app.path().resource_dir().ok().map(|d| d.join("wevocal-vst32.exe")), Some(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../wevocal-lib/native/target/i686-pc-windows-msvc/release/wevocal-vst32.exe"))];
+            if let Some(exe) = vst32.into_iter().flatten().find(|p| p.exists()) {
+                host.set_vst32(exe);
+            }
             let _ = HOST.set(host);
             Ok(())
         })
