@@ -2,7 +2,7 @@
 import { migrateValues, type Clip, type FxSlot } from 'wevocal-lib'
 import { prerollOf } from '../anticipate'
 import { piecesFor } from '../dsp/pitch'
-import { clipId, voicesOf } from '../mixer/mixer'
+import { channelsFor, clipId, voicesOf } from '../mixer/mixer'
 import type { Voice } from '../mixer/types'
 import { volumeSteps } from '../engine/params'
 import { audible, dbToGain, descendants, liveSlots, midiBlocks, type Project, type Track } from '../project'
@@ -269,9 +269,10 @@ export class StreamHost {
         w.worker.postMessage({ type: 'source', key, source, assets } satisfies StreamMessage)
         w.sources.set(key, !!assets.snap)
       }
+    // 音のデータは共有のメモリに置いて渡す（写すと、長い曲では Worker ごとに数百 MB を写して画面が止まる）
     for (const [cid, c] of used)
       if (!w.clips.has(cid)) {
-        w.worker.postMessage({ type: 'clip', id: cid, sampleRate: c.sampleRate, channels: c.channels } satisfies StreamMessage)
+        w.worker.postMessage({ type: 'clip', id: cid, sampleRate: c.sampleRate, channels: channelsFor(c) } satisfies StreamMessage)
         w.clips.add(cid)
       }
     const gain = audible(p, t) ? dbToGain(t.volume) * (t.invert ? -1 : 1) : 0

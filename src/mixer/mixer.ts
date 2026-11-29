@@ -23,7 +23,7 @@ export const clipId = (c: Clip) => clipIds.get(c) ?? (clipIds.set(c, nextClipId)
 
 /** 共有のメモリに置いた音のデータ（cross-origin isolation のときだけ。Clip ごとに 1 回だけ作り、どの AudioContext のミキサーにも写さずに渡す） */
 const shared = new WeakMap<Clip, Float32Array[]>()
-const channelsFor = (c: Clip) => {
+export const channelsFor = (c: Clip) => {
   if (!globalThis.crossOriginIsolated) return c.channels
   let ch = shared.get(c)
   if (!ch) {
