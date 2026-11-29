@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "WeVocal Studio",
   "version": "../package.json",
-  "identifier": "net.pitan76.wevocal.studio",
+  "identifier": "net.pitan76.wevocalstudio",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
