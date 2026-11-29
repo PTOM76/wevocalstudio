@@ -111,7 +111,7 @@ export default function AppDialogs(p: {
         open={dialogs.isOpen('missingPlugins')}
         ids={dialogs.arg<string[]>('missingPlugins') ?? []}
         registryUrl={PLUGIN_REGISTRY}
-        vst={p.settings.showVst}
+        vst
         onClose={dialogs.closer('missingPlugins')}
       />
       <DawExportDialog

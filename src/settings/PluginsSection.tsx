@@ -5,14 +5,14 @@ import { i18n, useT } from '../i18n'
 /** プラグインのカタログ（導入できるものの一覧） */
 export const PLUGIN_REGISTRY = 'https://raw.githubusercontent.com/PTOM76/wevocal-plugin-pkgs/main/data/index.json'
 
-/** vst: 試験的機能の VST の導入口を出すか（設定の開発者向け。編集中の設定 draft の値を、設定画面から渡す。ダイアログは SettingsProvider の外にも出るので、フックで読まない） */
-export default function PluginsSection({ vst }: { vst: boolean }) {
+/** 設定の「プラグイン」。VST の導入口も常に出す */
+export default function PluginsSection() {
   const t = useT()
   return (
     <PluginManager
       t={t}
       lang={i18n.useLang()}
-      vst={vst}
+      vst
       registryUrl={PLUGIN_REGISTRY}
       catalogText={(key) => t(key)}
     />

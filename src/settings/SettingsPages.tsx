@@ -250,7 +250,15 @@ export function settingsPages({ draft, set, t, onClose, go, project }: { draft: 
         </Group>
       </>
     ),
-    plugins: <PluginsSection vst={draft.showVst} />,
+    plugins: (
+      <>
+        <PluginsSection />
+        <Group title={t('settings.groupVst')}>
+          {S('autoBypass')}
+          {S('vstGuiWorker')}
+        </Group>
+      </>
+    ),
     data: (
       <Group title={t('settings.groupData')}>
         <DataSection onClose={onClose} />
@@ -287,9 +295,6 @@ export function settingsPages({ draft, set, t, onClose, go, project }: { draft: 
       <Group title={t('settings.groupExperimental')}>
         {S('showExperimentalAlgorithms')}
         {S('showVoiceSplit')}
-        {S('showVst')}
-        {S('autoBypass')}
-        {S('vstGuiWorker')}
         {S('showAnticipateGauge')}
         {S('showDevPlugins')}
         {S('anticipativeFx')}
