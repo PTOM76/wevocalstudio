@@ -297,41 +297,15 @@ export class StreamHost {
 
   private syncTrack(p: Project, id: string, smooth: boolean) {
     const t = p.tracks.find((x) => x.id === id)
-    const made = t && streamSlots(t, this.ctx.sampleRate)
+    const made = t && trackPayload(p, t, this.ctx.sampleRate)
     if (!t || !made) return this.onGiveUp?.(id)
     const w = this.workerOf(p, id)
-    for (const [key, { source, assets }] of made.sources)
-      // 送ったかと、VST の写しを付けたか。写しが後からできたら送り直す（Worker は写しだけを足し、次に作る processor から使う）
-      if (!w.sources.has(key) || (!w.sources.get(key) && assets.snap)) {
-        w.worker.postMessage({ type: 'source', key, source, assets } satisfies StreamMessage)
-        w.sources.set(key, !!assets.snap)
-      }
-    const used = new Map<number, Clip>()
-    const voices = trackVoices(p, t, used)
-    // 子のトラック（入れ子）。FX の大きいものは親と同じく 1 回だけ送る
-    const kidSources: Sources = new Map()
-    const kidsOf = (parent: Track): StreamKid[] =>
-      p.tracks
-        .filter((k) => k.parent === parent.id)
-        .map((k) => ({ gain: audible(p, k) ? dbToGain(k.volume) * (k.invert ? -1 : 1) : 0, pan: k.pan, slots: slotsOf(liveSlots(k), this.ctx.sampleRate, kidSources), voices: trackVoices(p, k, used), instrument: instrumentOf(p, k, used, kidSources), kids: kidsOf(k) }))
-    const kids = kidsOf(t)
-    const instrument = instrumentOf(p, t, used, kidSources)
-    for (const [key, { source, assets }] of kidSources)
-      if (!w.sources.has(key) || (!w.sources.get(key) && assets.snap)) {
-        w.worker.postMessage({ type: 'source', key, source, assets } satisfies StreamMessage)
-        w.sources.set(key, !!assets.snap)
-      }
-    // 音のデータは共有のメモリに置いて渡す（写すと、長い曲では Worker ごとに数百 MB を写して画面が止まる）
-    for (const [cid, c] of used)
-      if (!w.clips.has(cid)) {
-        w.worker.postMessage({ type: 'clip', id: cid, sampleRate: c.sampleRate, channels: channelsFor(c) } satisfies StreamMessage)
-        w.clips.add(cid)
-      }
-    const gain = audible(p, t) ? dbToGain(t.volume) * (t.invert ? -1 : 1) : 0
+    sendAssets(w, made)
+    const { gain, slots, voices, instrument, kids } = made
     // プラグインの状態は別に比べる（プラグインが知らせた状態が戻ってきただけで、作ってある先を捨てないように）
     const kidSig = (ks: StreamKid[]): unknown => ks.map((k) => [k.gain, k.pan, k.slots.map(({ options: _o, ...s }) => s), k.voices.map((v) => v.key + v.sig), k.instrument ?? null, kidSig(k.kids)])
-    const sig = JSON.stringify([gain, made.slots.map(({ options: _o, ...s }) => s), voices.map((v) => v.key + v.sig), instrument, kidSig(kids)])
-    const states = JSON.stringify(made.slots.map((s) => s.options.state ?? null))
+    const sig = JSON.stringify([gain, slots.map(({ options: _o, ...s }) => s), voices.map((v) => v.key + v.sig), instrument, kidSig(kids)])
+    const states = JSON.stringify(slots.map((s) => s.options.state ?? null))
     let port: MessagePort | undefined
     if (!this.readers.has(id)) {
       const node = new AudioWorkletNode(this.ctx, 'stream-reader', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] })
@@ -353,6 +327,99 @@ export class StreamHost {
     const last = this.sent.get(id)
     if (!port && last?.sig === sig && last.states === states) return
     this.sent.set(id, { sig, states })
-    w.worker.postMessage({ type: 'track', id, gain, slots: made.slots, voices, instrument, kids, smooth, rewind: smooth && last?.sig !== sig, preroll: prerollOf(p, t), port } satisfies StreamMessage, port ? [port] : [])
+    w.worker.postMessage({ type: 'track', id, gain, slots, voices, instrument, kids, smooth, rewind: smooth && last?.sig !== sig, preroll: prerollOf(p, t), port } satisfies StreamMessage, port ? [port] : [])
   }
+}
+
+/** Worker に送るトラックの値と、送る大きいもの（プラグインのソース、音のデータ） */
+interface TrackPayload {
+  gain: number
+  slots: StreamSlot[]
+  voices: Voice[]
+  instrument: StreamInstrument | null
+  kids: StreamKid[]
+  sources: Sources
+  used: Map<number, Clip>
+}
+
+/** トラックを Worker で計算するための値（先頭の FX、声、音源、子）。先を走る方式にできなければ null */
+function trackPayload(p: Project, t: Track, sampleRate: number): TrackPayload | null {
+  const made = streamSlots(t, sampleRate)
+  if (!made) return null
+  const sources: Sources = new Map(made.sources)
+  const used = new Map<number, Clip>()
+  // 子のトラック（入れ子）。FX の大きいものは親と同じく 1 回だけ送る
+  const kidsOf = (parent: Track): StreamKid[] =>
+    p.tracks
+      .filter((k) => k.parent === parent.id)
+      .map((k) => ({ gain: audible(p, k) ? dbToGain(k.volume) * (k.invert ? -1 : 1) : 0, pan: k.pan, slots: slotsOf(liveSlots(k), sampleRate, sources), voices: trackVoices(p, k, used), instrument: instrumentOf(p, k, used, sources), kids: kidsOf(k) }))
+  return {
+    gain: audible(p, t) ? dbToGain(t.volume) * (t.invert ? -1 : 1) : 0,
+    slots: made.slots,
+    voices: trackVoices(p, t, used),
+    kids: kidsOf(t),
+    instrument: instrumentOf(p, t, used, sources),
+    sources,
+    used,
+  }
+}
+
+interface WorkerSlot {
+  worker: Worker
+  sources: Map<string, boolean>
+  clips: Set<number>
+}
+
+/** まだ送っていないプラグインのソースと音のデータを Worker に送る。VST の写しが後からできたら送り直す（Worker は写しだけを足す）。音のデータは共有のメモリで渡す */
+function sendAssets(w: WorkerSlot, made: TrackPayload) {
+  for (const [key, { source, assets }] of made.sources)
+    if (!w.sources.has(key) || (!w.sources.get(key) && assets.snap)) {
+      w.worker.postMessage({ type: 'source', key, source, assets } satisfies StreamMessage)
+      w.sources.set(key, !!assets.snap)
+    }
+  for (const [cid, c] of made.used)
+    if (!w.clips.has(cid)) {
+      w.worker.postMessage({ type: 'clip', id: cid, sampleRate: c.sampleRate, channels: channelsFor(c) } satisfies StreamMessage)
+      w.clips.add(cid)
+    }
+}
+
+/**
+ * 書き出し: トラックを曲の 0 秒から frames サンプルまで、専用の Worker で一気に計算する（先を走る方式と同じ計算。ネイティブ版ではネイティブの VST）。
+ * 答えはトラックごとの左右の音（FX の列のうち Worker で掛けた分まで）
+ */
+export async function renderStreamed(p: Project, ids: string[], sampleRate: number, frames: number): Promise<Map<string, [Float32Array, Float32Array]>> {
+  const native = await nativeServer()
+  const worker = new Worker(new URL('./stream.worker.ts', import.meta.url), { type: 'module' })
+  const w: WorkerSlot = { worker, sources: new Map(), clips: new Set() }
+  const out = new Map<string, [Float32Array, Float32Array]>()
+  try {
+    worker.postMessage({ type: 'init', sampleRate, native } satisfies StreamMessage)
+    const pending = new Set<string>()
+    for (const id of ids) {
+      const t = p.tracks.find((x) => x.id === id)
+      const made = t && trackPayload(p, t, sampleRate)
+      if (!made) continue
+      sendAssets(w, made)
+      const { gain, slots, voices, instrument, kids } = made
+      worker.postMessage({ type: 'track', id, gain, slots, voices, instrument, kids, smooth: false, rewind: false, preroll: 0 } satisfies StreamMessage)
+      worker.postMessage({ type: 'render', id, frames } satisfies StreamMessage)
+      pending.add(id)
+    }
+    await new Promise<void>((resolve, reject) => {
+      if (!pending.size) return resolve()
+      worker.onmessage = (e: MessageEvent<StreamEvent>) => {
+        const m = e.data
+        if (m.type === 'rendered') {
+          out.set(m.id, [m.L, m.R])
+          pending.delete(m.id)
+          if (!pending.size) resolve()
+        } else if (m.type === 'failed') reject(new Error(m.error))
+      }
+      worker.onerror = (e) => reject(new Error(e.message))
+    })
+  } finally {
+    worker.terminate()
+  }
+  return out
 }

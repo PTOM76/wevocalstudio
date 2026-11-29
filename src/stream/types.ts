@@ -40,6 +40,8 @@ export type StreamMessage =
    */
   | { type: 'track'; id: string; gain: number; slots: StreamSlot[]; voices: Voice[]; instrument?: StreamInstrument | null; kids?: StreamKid[]; smooth: boolean; rewind: boolean; preroll: number; port?: MessagePort }
   | { type: 'remove'; id: string }
+  /** 書き出し: トラックを 0 から frames サンプルまで一気に計算して返す（rendered） */
+  | { type: 'render'; id: string; frames: number }
   /** 作り始める。pos を受け取るまでは位置を進めない（再生が始まる時刻はあとで決まる） */
   | { type: 'play'; frame: number }
   | { type: 'pos'; frame: number }
@@ -52,6 +54,7 @@ export type StreamEvent =
   /** トラックの重さ（計算にかかった時間 / 音の長さ。1 を超えると間に合わない） */
   | { type: 'load'; id: string; load: number }
   | { type: 'state'; id: string; index: number; state: string }
+  | { type: 'rendered'; id: string; L: Float32Array; R: Float32Array }
 
 /** Worker → 読むだけのノード（Worker から直接） */
 export type ReaderMessage = { type: 'block'; frame: number; L: Float32Array; R: Float32Array } | { type: 'drop'; from: number }

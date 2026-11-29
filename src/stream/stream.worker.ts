@@ -15,7 +15,7 @@ const NATIVE_BLOCK = QUANTUM * 32
 /** この長さ（秒）を作るごとに、重さ（計算にかかった時間 / 音の長さ）をメインに知らせる */
 const LOAD_EVERY = 1
 
-const scope = self as unknown as { postMessage(m: unknown): void; onmessage: ((e: MessageEvent<StreamMessage>) => void) | null }
+const scope = self as unknown as { postMessage(m: unknown, transfer?: Transferable[]): void; onmessage: ((e: MessageEvent<StreamMessage>) => void) | null }
 
 let sampleRate = 48000
 const clips: ClipStore = new Map()
@@ -23,7 +23,8 @@ const clips: ClipStore = new Map()
 const assets = new Map<string, Record<string, unknown>>()
 interface Track {
   stream: TrackStream
-  port: MessagePort
+  /** 読むだけのノードへの port（書き出しで一気に計算するトラックは null） */
+  port: MessagePort | null
   /** 次に作る位置（曲のサンプル） */
   write: number
   /** ここより前は助走（作るが送らない）。再生を始めた位置 */
@@ -53,7 +54,7 @@ function rewind(t: Track) {
   const from = align(now() + SAFE * sampleRate)
   if (t.write <= from) return
   t.write = from
-  t.port.postMessage({ type: 'drop', from } satisfies ReaderMessage)
+  t.port?.postMessage({ type: 'drop', from } satisfies ReaderMessage)
 }
 
 /** 計算にかかった時間を足し、LOAD_EVERY 秒分たまったら重さを知らせる（メインが、次に再生するときの Worker の割り振りに使う） */
@@ -101,7 +102,7 @@ function pump() {
       const t0 = performance.now()
       t.stream.renderBlock(t.write, BLOCK, L, R)
       measure(id, t, performance.now() - t0, BLOCK)
-      t.port.postMessage({ type: 'block', frame: t.write, L, R } satisfies ReaderMessage, [L.buffer, R.buffer])
+      t.port?.postMessage({ type: 'block', frame: t.write, L, R } satisfies ReaderMessage, [L.buffer, R.buffer])
       t.write += BLOCK
       more = true
       if (!t.ready) {
@@ -132,9 +133,8 @@ scope.onmessage = (e) => {
   else if (m.type === 'track') {
     let t = tracks.get(m.id)
     if (!t) {
-      if (!m.port) return
       const id = m.id
-      t = { stream: new TrackStream(sampleRate, clips, assets), port: m.port, write: align(now()), discard: 0, preroll: m.preroll, ready: false, ms: 0, frames: 0 }
+      t = { stream: new TrackStream(sampleRate, clips, assets), port: m.port ?? null, write: align(now()), discard: 0, preroll: m.preroll, ready: false, ms: 0, frames: 0 }
       t.stream.onState = (index, state) => scope.postMessage({ type: 'state', id, index, state })
       tracks.set(m.id, t)
     }
@@ -159,6 +159,29 @@ scope.onmessage = (e) => {
       return
     }
     if (m.rewind) rewind(t)
+  } else if (m.type === 'render') {
+    // 書き出し: 0 から一気に計算する（再生の位置に合わせて待たない）
+    const t = tracks.get(m.id)
+    if (!t) return
+    tracks.delete(m.id)
+    const L = new Float32Array(m.frames)
+    const R = new Float32Array(m.frames)
+    const bl = new Float32Array(BLOCK)
+    const br = new Float32Array(BLOCK)
+    try {
+      for (let f = 0; f < m.frames; f += BLOCK) {
+        t.stream.renderBlock(f, BLOCK, bl, br)
+        const n = Math.min(BLOCK, m.frames - f)
+        L.set(bl.subarray(0, n), f)
+        R.set(br.subarray(0, n), f)
+      }
+    } catch (err) {
+      scope.postMessage({ type: 'failed', id: m.id, error: String(err) })
+      return
+    } finally {
+      t.stream.dispose()
+    }
+    scope.postMessage({ type: 'rendered', id: m.id, L, R }, [L.buffer, R.buffer])
   } else if (m.type === 'remove') {
     tracks.get(m.id)?.stream.dispose()
     tracks.delete(m.id)

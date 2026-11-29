@@ -2,9 +2,10 @@
 import { fxLists, instrumentIds } from './params'
 import { audioProject } from './pitchFx'
 import { Graph } from './graph'
-import { prerollOf, subtree } from '../anticipate'
+import { anticipated, prerollOf, subtree } from '../anticipate'
+import { renderStreamed, streamable } from '../stream/streamHost'
 import { markActivity } from 'pevenmui/debug'
-import { preloadInstruments } from 'wevocal-lib'
+import { isNative, preloadInstruments } from 'wevocal-lib'
 import { preloadFx, renderWithProgress, type Clip } from 'wevocal-lib'
 import { loadMixer } from '../mixer/mixer'
 import { preparePitch } from '../dsp/pitch'
@@ -56,11 +57,19 @@ export async function renderMix(p: Project, until = 0, sampleRate = 48000, onPro
   // 再生と同じミキサーで作る（再生と書き出しの音が一致する）。送ったものを受け取ってから始める
   await Promise.all([loadMixer(ctx), preloadFx(ctx, ...fxLists(p)), preloadInstruments(ctx, instrumentIds(p))])
   signal?.throwIfAborted()
+  // ネイティブ版は、VST などのトラックを先を走る方式と同じ計算で先に作る（ネイティブの VST で速く、再生と同じ音になる）
+  const streamed = await renderNativeStreamed(p, sampleRate, length)
+  signal?.throwIfAborted()
   const graph = new Graph(ctx, 0)
   try {
+    if (streamed.size) {
+      graph.setStreamed(streamed.keys())
+      graph.setAnticipated([...streamed.keys()].flatMap((id) => { const t = p.tracks.find((x) => x.id === id); return t ? subtree(p, t).map((x) => x.id) : [id] }))
+    }
     graph.sync(p, false)
     await graph.flush()
     signal?.throwIfAborted()
+    feedStreamed(ctx, graph, streamed)
     scheduleAutomation(ctx, graph, p, length, sampleRate, 0)
     console.time('renderMix.offline')
     const out = await renderWithProgress(ctx, onProgress, signal)
@@ -152,4 +161,30 @@ export async function renderTrack(p: Project, trackId: string, length: number, s
   const tracks = chain.map((t) => (t === track ? { ...t, volume: 0, pan: 0, invert: false, mute: false, solo: false } : { ...t, mute: false, solo: false }))
   const q: Project = { ...p, master: { volume: 0, pan: 0, mute: false }, tracks, blocks: p.blocks.filter((b) => b.track === trackId), midi: midiBlocks(p).filter((b) => b.track === trackId) }
   return renderMix(q, length, sampleRate, undefined, signal)
+}
+
+/** ネイティブ版で、先を走る方式にできるトラックを Worker で 0 秒から length サンプルまで計算する（PWA 版では空） */
+async function renderNativeStreamed(p: Project, sampleRate: number, length: number): Promise<Map<string, [Float32Array, Float32Array]>> {
+  if (!isNative()) return new Map()
+  const ids = p.tracks.filter((t) => anticipated(p, t) && streamable(p, t, sampleRate)).map((t) => t.id)
+  // トラックごとに Worker を分けて並べて計算する（CPU のコアを使い切る。画面と音の出力の分の 2 つを残す）
+  const lanes = Math.max(1, Math.min(ids.length, (navigator.hardwareConcurrency || 4) - 2))
+  const groups = Array.from({ length: lanes }, (_, k) => ids.filter((_, i) => i % lanes === k))
+  const parts = await Promise.all(groups.map((g) => renderStreamed(p, g, sampleRate, length)))
+  return new Map(parts.flatMap((m) => [...m]))
+}
+
+/** 先に計算したトラックの音を、そのトラックの FX の列の入口（Worker で掛けなかった後ろの FX の前）に 0 秒から流す */
+function feedStreamed(ctx: BaseAudioContext, graph: Graph, streamed: Map<string, [Float32Array, Float32Array]>) {
+  for (const [id, [L, R]] of streamed) {
+    const input = graph.streamInput(id)
+    if (!input) continue
+    const buf = ctx.createBuffer(2, L.length, ctx.sampleRate)
+    buf.copyToChannel(L as Float32Array<ArrayBuffer>, 0)
+    buf.copyToChannel(R as Float32Array<ArrayBuffer>, 1)
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.connect(input)
+    src.start(0)
+  }
 }
