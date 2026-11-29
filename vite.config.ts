@@ -69,8 +69,9 @@ export default defineConfig({
     pevenApp(APP_INFO, { version: pkg.version, root }),
     // 音のデータを再生のミキサー（AudioWorklet）と写さずに共有する（SharedArrayBuffer）ため、cross-origin isolation にする（WeVocalSynth と同じ）
     pevenIsolation(),
-    // PWA（WeVocalAnalyzer と同じ）。新しい版は利用者が「更新」を押したときに切り替える
+    // PWA（WeVocalAnalyzer と同じ）。新しい版は利用者が「更新」を押したときに切り替える。ネイティブ版（Tauri。TAURI_ENV_PLATFORM がある）では使わない
     VitePWA({
+      disable: !!process.env.TAURI_ENV_PLATFORM,
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.4",
   "type": "module",
-  "description": "複数のトラックに波形ブロックを並べて編集する、ブラウザで動く音声編集 DAW（試験版）",
+  "description": "Webブラウザ上でトラックにブロックとして音声やMIDIなどを並べて編集する総合音声ツール(DAW)",
   "license": "MIT",
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
@@ -19,7 +19,8 @@
     "prepare": "git config core.hooksPath .githooks && node scripts/sync-modules.mjs",
     "build:addons": "node scripts/build-addons.mjs",
     "docs:shots": "node scripts/screenshots/run.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tauri": "tauri"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@huggingface/transformers": "^4.3.1",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
