@@ -17,14 +17,26 @@ pub fn run() {
             if cfg!(debug_assertions) {
                 app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
             }
-            // メインのウィンドウ（設定の 1 つ目）。サブウィンドウ（WindowPortal が開く空のページ）だけを許し、ほかのページは開かせない
+            // メインのウィンドウ（設定の 1 つ目）。サブウィンドウ（WindowPortal が開く空のページ）だけを許し、ほかのページは開かせない。
+            // サブウィンドウは URL 欄の無い Tauri のウィンドウで開き、ページのタイトルを窓のタイトルにする
             let config = app.config().app.windows[0].clone();
+            let opener = app.handle().clone();
+            let count = std::sync::atomic::AtomicUsize::new(0);
             tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
-                .on_new_window(|url, _features| {
-                    if url.as_str() == "about:blank" {
-                        tauri::webview::NewWindowResponse::Allow
-                    } else {
-                        tauri::webview::NewWindowResponse::Deny
+                .on_new_window(move |url, features| {
+                    if url.as_str() != "about:blank" {
+                        return tauri::webview::NewWindowResponse::Deny;
+                    }
+                    let label = format!("sub-{}", count.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+                    let built = tauri::WebviewWindowBuilder::new(&opener, label, tauri::WebviewUrl::External(url))
+                        .window_features(features)
+                        .on_document_title_changed(|window, title| {
+                            let _ = window.set_title(&title);
+                        })
+                        .build();
+                    match built {
+                        Ok(window) => tauri::webview::NewWindowResponse::Create { window },
+                        Err(_) => tauri::webview::NewWindowResponse::Deny,
                     }
                 })
                 .build()?;

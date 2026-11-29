@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import react from '@vitejs/plugin-react'
@@ -8,6 +8,8 @@ import pkg from './package.json' with { type: 'json' }
 import { APP_INFO } from './src/appInfo.ts'
 
 const root = dirname(fileURLToPath(import.meta.url))
+/** ネイティブ版（Tauri）のビルドか */
+const NATIVE = !!process.env.TAURI_ENV_PLATFORM
 
 /** submodule（`name/`）の場所。`env` を指定するか、隣の WeVocalSynth の中にあればそちらを使い（両方を直しながら開発できるように）、なければ自分の submodule */
 function submodule(name: string, entry: string, env: string | undefined) {
@@ -69,9 +71,9 @@ export default defineConfig({
     pevenApp(APP_INFO, { version: pkg.version, root }),
     // 音のデータを再生のミキサー（AudioWorklet）と写さずに共有する（SharedArrayBuffer）ため、cross-origin isolation にする（WeVocalSynth と同じ）
     pevenIsolation(),
-    // PWA（WeVocalAnalyzer と同じ）。新しい版は利用者が「更新」を押したときに切り替える。ネイティブ版（Tauri。TAURI_ENV_PLATFORM がある）では使わない
+    // PWA（WeVocalAnalyzer と同じ）。新しい版は利用者が「更新」を押したときに切り替える。
+    // ネイティブ版（Tauri）は、アプリ本体を事前に保存せず、追加機能を保存先から返すためだけに Service Worker を使う
     VitePWA({
-      disable: !!process.env.TAURI_ENV_PLATFORM,
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
@@ -106,7 +108,11 @@ export default defineConfig({
         // 更新で切り替わったときに、名前の違う古い版のキャッシュを消す
         cleanupOutdatedCaches: true,
         // wasm もオフラインで使えるようにキャッシュ対象に含める。フォントは woff2 だけ（woff は woff2 に対応しないブラウザ用で、読まれない）
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
+        globPatterns: NATIVE ? [] : ['**/*.{js,css,html,svg,png,woff2,wasm}'],
+        navigateFallback: NATIVE ? null : 'index.html',
+        // ネイティブ版は、初めて起動したときから追加機能を返せるよう、すぐに有効にしてページを受け持つ（事前に保存するものが無いので、更新の確認も要らない）
+        skipWaiting: NATIVE,
+        clientsClaim: NATIVE,
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         // 追加機能はアプリ本体のプリキャッシュに入れず、導入した人だけ別のキャッシュに保存する（WeVocalSynth と同じ）
         globIgnores: ['addons/**'],
@@ -116,5 +122,13 @@ export default defineConfig({
         runtimeCaching: [pevenAddonsRoute(APP_INFO.id, 'wevocal-addons')],
       },
     }),
+    // ネイティブ版は、追加機能をアプリに入れない（使うときに公開しているサイトから取る。インストーラーが大きくなるため）
+    {
+      name: 'native-without-addons',
+      apply: 'build',
+      closeBundle() {
+        if (NATIVE) rmSync(resolve(root, 'dist/addons'), { recursive: true, force: true })
+      },
+    },
   ],
 })

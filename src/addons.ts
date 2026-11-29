@@ -4,6 +4,7 @@ import { EXTRACTOR_ADDONS } from 'wevocalextractor/host'
 import { CONVERTER_ADDON, createVideoHost } from 'wevocalconverter/host'
 import { ANALYZER_ADDONS, createKanaHost } from 'wevocalanalyzer/kanaCut'
 import { APP_INFO } from './appInfo'
+import { isNativeApp } from 'pevenmui/web'
 import { t, type MessageKey } from './i18n'
 import { idb } from './storage/idb'
 
@@ -17,7 +18,7 @@ export const ADDONS: AddonInfo<MessageKey>[] = [
 ]
 
 // 選んだフォルダーの中の置き場所は WeVocal のアプリで共通（同じフォルダーを選べば、同じモデルを使う。vite.config.ts と一致させる）
-const addons = createAddons({ appId: APP_INFO.id, idb, addons: ADDONS, base: import.meta.env.BASE_URL, folderName: 'wevocal-addons' })
+const addons = createAddons({ appId: APP_INFO.id, idb, addons: ADDONS, base: import.meta.env.BASE_URL, source: isNativeApp() ? APP_INFO.site : undefined, folderName: 'wevocal-addons' })
 
 /** 部品とフックが使う追加機能（main.tsx の AddonsContext に入れる） */
 export const addonsContext: AddonsContextValue = {
