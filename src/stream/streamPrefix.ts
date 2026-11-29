@@ -14,7 +14,7 @@ export interface WorkerFx {
   manifest: PluginManifest
 }
 
-/** Worker で動かせる FX の項目か。外から足した wevocal の processor と VST、計算の processor がある組み込みの FX（EQ、フィルター、ディレイ）。WAM とほかの組み込みの FX はノードだけ */
+/** Worker で動かせる FX の項目か。外から足した wevocal の processor と VST、計算の processor がある組み込みの FX（EQ、フィルター、ディレイ、コーラス、アンサンブル）。WAM とほかの組み込みの FX はノードだけ */
 export function workerFx(s: FxSlot): WorkerFx | null {
   if (s.sidechain) return null
   const builtin = BUILTIN_PROCESSORS[s.plugin]
