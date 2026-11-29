@@ -20,8 +20,11 @@ const GIVE_UP = 12
 /** 鳴らし始めてから、最初の分がこれより長く届かなければ（秒）、このトラックはやめてノードで鳴らす（助走が終わらないほど重いとき） */
 const FIRST_LIMIT = 5
 
-/** Worker の数（トラックを割り振る。1 つだと CPU のコアを 1 つしか使えず、重いトラックが 2 本あると足りなくなる） */
-const WORKERS = Math.max(1, Math.min(2, (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 2) - 2))
+/** Worker の数（トラックを割り振る。1 つだと CPU のコアを 1 つしか使えず、重いトラックが 2 本あると足りなくなる）。画面と音の出力の分の 2 コアを残す */
+const WORKERS = Math.max(1, Math.min(4, (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 2) - 2))
+/** まだ測っていないトラックの重さの見積もり（VST を含むか、ほかの processor だけか。計算にかかる時間 / 音の長さ） */
+const GUESS_VST = 0.5
+const GUESS_OTHER = 0.1
 
 const loaded = new WeakMap<BaseAudioContext, Promise<void>>()
 const loadReader = (ctx: BaseAudioContext) => {
@@ -92,7 +95,9 @@ function trackVoices(p: Project, t: Track, used: Map<number, Clip>): Voice[] {
 export class StreamHost {
   private readonly ctx: AudioContext
   /** Worker ごとの、送ったプラグインのソースと元の音（Worker が残っている間は送り直さない） */
-  private readonly workers: { worker: Worker; sources: Map<string, boolean>; clips: Set<number>; tracks: number }[] = []
+  private readonly workers: { worker: Worker; sources: Map<string, boolean>; clips: Set<number> }[] = []
+  /** トラックごとに測った重さ（Worker が知らせる。止めても覚えておき、次に再生するときの割り振りに使う） */
+  private readonly loads = new Map<string, number>()
   /** トラックを受け持つ Worker の番号 */
   private readonly owner = new Map<string, number>()
   private readonly readers = new Map<string, AudioWorkletNode>()
@@ -130,23 +135,40 @@ export class StreamHost {
           this.readyIds.add(e.data.id)
           this.onReady?.()
         } else if (e.data.type === 'state') this.onState?.(e.data.id, e.data.index, e.data.state)
+        else if (e.data.type === 'load') this.loads.set(e.data.id, e.data.load)
         else if (e.data.type === 'failed') {
           console.warn('anticipate (stream):', e.data.error)
           this.onGiveUp?.(e.data.id)
         }
       }
       worker.postMessage({ type: 'init', sampleRate: this.ctx.sampleRate } satisfies StreamMessage)
-      this.workers.push({ worker, sources: new Map(), clips: new Set(), tracks: 0 })
+      this.workers.push({ worker, sources: new Map(), clips: new Set() })
     }
   }
 
-  /** トラックを受け持つ Worker（初めてなら、受け持ちの少ないものに割り振る） */
-  private workerOf(id: string) {
+  /** トラックの重さ（測ったものか、まだなら FX の列からの見積もり） */
+  private loadOf(p: Project, id: string) {
+    const known = this.loads.get(id)
+    if (known !== undefined) return known
+    const t = p.tracks.find((x) => x.id === id)
+    const all = t ? [t, ...descendants(p, t)].flatMap(liveSlots) : []
+    return all.some((s) => workerFx(s)?.manifest.format === 'vst') ? GUESS_VST : GUESS_OTHER
+  }
+
+  /** Worker ごとの、受け持っているトラックの重さの合計 */
+  private sums(p: Project) {
+    const sums = this.workers.map(() => 0)
+    for (const [id, k] of this.owner) sums[k] += this.loadOf(p, id)
+    return sums
+  }
+
+  /** トラックを受け持つ Worker（初めてなら、重さの合計がいちばん軽いものに割り振る） */
+  private workerOf(p: Project, id: string) {
     let k = this.owner.get(id)
     if (k === undefined) {
-      k = this.workers.reduce((best, w, i) => (w.tracks < this.workers[best].tracks ? i : best), 0)
+      const sums = this.sums(p)
+      k = sums.indexOf(Math.min(...sums))
       this.owner.set(id, k)
-      this.workers[k].tracks++
     }
     return this.workers[k]
   }
@@ -158,7 +180,8 @@ export class StreamHost {
   async prepare(p: Project, ids: string[], from: number, wait: number) {
     await loadReader(this.ctx)
     this.ensureWorker()
-    for (const id of ids) this.syncTrack(p, id, false)
+    // 重い順に割り振る（どの Worker も合計が偏らないように。止めたときに受け持ちは外してある）
+    for (const id of [...ids].sort((a, b) => this.loadOf(p, b) - this.loadOf(p, a))) this.syncTrack(p, id, false)
     this.readyIds.clear()
     const done = new Promise<void>((resolve) => {
       this.onReady = () => this.ids.every((id) => this.readyIds.has(id)) && resolve()
@@ -203,7 +226,6 @@ export class StreamHost {
     const k = this.owner.get(id)
     if (k !== undefined) {
       this.workers[k].worker.postMessage({ type: 'remove', id } satisfies StreamMessage)
-      this.workers[k].tracks--
       this.owner.delete(id)
     }
   }
@@ -226,7 +248,7 @@ export class StreamHost {
     const t = p.tracks.find((x) => x.id === id)
     const made = t && streamSlots(t, this.ctx.sampleRate)
     if (!t || !made) return this.onGiveUp?.(id)
-    const w = this.workerOf(id)
+    const w = this.workerOf(p, id)
     for (const [key, { source, assets }] of made.sources)
       // 送ったかと、VST の写しを付けたか。写しが後からできたら送り直す（Worker は写しだけを足し、次に作る processor から使う）
       if (!w.sources.has(key) || (!w.sources.get(key) && assets.snap)) {

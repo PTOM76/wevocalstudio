@@ -30,7 +30,12 @@ export type StreamMessage =
   | { type: 'stop' }
 
 /** Worker → メイン */
-export type StreamEvent = { type: 'failed'; id: string; error: string } | { type: 'ready'; id: string } | { type: 'state'; id: string; index: number; state: string }
+export type StreamEvent =
+  | { type: 'failed'; id: string; error: string }
+  | { type: 'ready'; id: string }
+  /** トラックの重さ（計算にかかった時間 / 音の長さ。1 を超えると間に合わない） */
+  | { type: 'load'; id: string; load: number }
+  | { type: 'state'; id: string; index: number; state: string }
 
 /** Worker → 読むだけのノード（Worker から直接） */
 export type ReaderMessage = { type: 'block'; frame: number; L: Float32Array; R: Float32Array } | { type: 'drop'; from: number }

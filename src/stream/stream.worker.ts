@@ -10,6 +10,8 @@ const AHEAD = 1.5
 const SAFE = 0.08
 /** 1 回に送る長さ（サンプル。QUANTUM の倍数） */
 const BLOCK = QUANTUM * 8
+/** この長さ（秒）を作るごとに、重さ（計算にかかった時間 / 音の長さ）をメインに知らせる */
+const LOAD_EVERY = 1
 
 const scope = self as unknown as { postMessage(m: unknown): void; onmessage: ((e: MessageEvent<StreamMessage>) => void) | null }
 
@@ -28,6 +30,9 @@ interface Track {
   preroll: number
   /** 再生を始めてから、最初の分を送ったか */
   ready: boolean
+  /** 重さを測る間の、計算にかかった時間（ミリ秒）と作った長さ（サンプル） */
+  ms: number
+  frames: number
 }
 const tracks = new Map<string, Track>()
 /** 再生位置（曲のサンプル）と、それを受け取った時刻（performance.now。間は時計で進める） */
@@ -49,6 +54,16 @@ function rewind(t: Track) {
   t.port.postMessage({ type: 'drop', from } satisfies ReaderMessage)
 }
 
+/** 計算にかかった時間を足し、LOAD_EVERY 秒分たまったら重さを知らせる（メインが、次に再生するときの Worker の割り振りに使う） */
+function measure(id: string, t: Track, ms: number, frames: number) {
+  t.ms += ms
+  t.frames += frames
+  if (t.frames < LOAD_EVERY * sampleRate) return
+  scope.postMessage({ type: 'load', id, load: t.ms / ((t.frames / sampleRate) * 1000) })
+  t.ms = 0
+  t.frames = 0
+}
+
 /**
  * 再生位置の AHEAD 先まで作る。追いついたら少し待ってまた見る（助走の間は長めに回す）。
  * トラックを順に BLOCK ずつ作る（1 本を作り切ってから次へ進むと、前のトラックが重いとき、後ろのトラックが足りなくなる）
@@ -66,7 +81,10 @@ function pump() {
     for (const [id, t] of tracks) {
       // 助走（プラグインの余韻などの状態を作る。送らない）
       if (t.write < t.discard) {
+        const t0 = performance.now()
+        const from = t.write
         for (const z = Math.min(t.discard, t.write + BLOCK); t.write < z; t.write += QUANTUM) t.stream.render(t.write, qL, qR)
+        measure(id, t, performance.now() - t0, t.write - from)
         more = true
         continue
       }
@@ -75,11 +93,13 @@ function pump() {
       if (t.write >= until) continue
       const L = new Float32Array(BLOCK)
       const R = new Float32Array(BLOCK)
+      const t0 = performance.now()
       for (let i = 0; i < BLOCK; i += QUANTUM) {
         t.stream.render(t.write + i, qL, qR)
         L.set(qL, i)
         R.set(qR, i)
       }
+      measure(id, t, performance.now() - t0, BLOCK)
       t.port.postMessage({ type: 'block', frame: t.write, L, R } satisfies ReaderMessage, [L.buffer, R.buffer])
       t.write += BLOCK
       more = true
@@ -111,7 +131,7 @@ scope.onmessage = (e) => {
     if (!t) {
       if (!m.port) return
       const id = m.id
-      t = { stream: new TrackStream(sampleRate, clips, assets), port: m.port, write: align(now()), discard: 0, preroll: m.preroll, ready: false }
+      t = { stream: new TrackStream(sampleRate, clips, assets), port: m.port, write: align(now()), discard: 0, preroll: m.preroll, ready: false, ms: 0, frames: 0 }
       t.stream.onState = (index, state) => scope.postMessage({ type: 'state', id, index, state })
       tracks.set(m.id, t)
     }
@@ -148,6 +168,8 @@ scope.onmessage = (e) => {
       t.discard = align(pos)
       t.write = Math.max(0, align(pos - t.preroll * sampleRate))
       t.ready = false
+      t.ms = 0
+      t.frames = 0
     }
     if (timer) clearTimeout(timer)
     pump()
