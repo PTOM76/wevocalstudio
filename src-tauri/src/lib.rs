@@ -18,7 +18,12 @@ pub fn run() {
                 app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
             }
             let cache = app.path().app_cache_dir()?.join("vst");
-            let _ = HOST.set(Arc::new(Host::new(cache)));
+            let host = Arc::new(Host::new(cache));
+            // プラグインの画面は UI のスレッドで開き、アプリのウィンドウの前に出す
+            let handle = app.handle().clone();
+            let owner = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map_or(0, |h| h.0 as isize);
+            host.set_ui(Box::new(move |f| { let _ = handle.run_on_main_thread(f); }), owner);
+            let _ = HOST.set(host);
             Ok(())
         })
         .run(tauri::generate_context!())
