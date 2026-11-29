@@ -129,7 +129,9 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
     player.current.onLoad = setRenderLoad;
     // プラグインが保存したい状態を、FX の項目に入れる（操作ではないので履歴には積まない）
     player.current.onFxState = doc.setFxState;
-  }, [doc.setFxState]);
+    // 先を計算する方式で、FX が重くて間に合わないトラックを知らせる
+    player.current.onOverload = (track) => setNotice(t('toast.streamOverload', { track }));
+  }, [doc.setFxState, t]);
   // 重いプラグインを先に計算して鳴らすか（設定）
   player.current.anticipative = p.settings.anticipativeFx;
   player.current.chunkCacheMb = p.settings.anticipativeCacheMb;

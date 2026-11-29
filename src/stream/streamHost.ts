@@ -114,6 +114,9 @@ export class StreamHost {
   private onReady: (() => void) | null = null
   /** このトラックをやめて、ノードで鳴らす側に戻してほしい（作れなかった、間に合わなかった） */
   onGiveUp: ((id: string) => void) | null = null
+  /** トラックの計算が再生に間に合っていない（測った重さが 1 を超えた）。トラックごとに 1 回だけ知らせる */
+  onOverload: ((id: string) => void) | null = null
+  private readonly overloaded = new Set<string>()
   /** プラグインが状態を保存したいとき（トラックの id、FX の項目の番号、base64） */
   onState: ((id: string, index: number, state: string) => void) | null = null
 
@@ -135,7 +138,13 @@ export class StreamHost {
           this.readyIds.add(e.data.id)
           this.onReady?.()
         } else if (e.data.type === 'state') this.onState?.(e.data.id, e.data.index, e.data.state)
-        else if (e.data.type === 'load') this.loads.set(e.data.id, e.data.load)
+        else if (e.data.type === 'load') {
+          this.loads.set(e.data.id, e.data.load)
+          if (e.data.load > 1 && !this.overloaded.has(e.data.id)) {
+            this.overloaded.add(e.data.id)
+            this.onOverload?.(e.data.id)
+          }
+        }
         else if (e.data.type === 'failed') {
           console.warn('anticipate (stream):', e.data.error)
           this.onGiveUp?.(e.data.id)

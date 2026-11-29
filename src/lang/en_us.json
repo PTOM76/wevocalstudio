@@ -585,6 +585,7 @@
   "toast.dawUnknown": "No project from another DAW was found (choose a .rpp, a .dawproject, or a zip containing one)",
   "toast.dawSkipped": "{n} items could not be imported (clips other than audio and MIDI, VST plugins that are not installed, effects that cannot be converted, and so on)",
   "toast.exportedSkippedFx": "Exported ({n} built-in effects without a REAPER equivalent were not included)",
+  "toast.streamOverload": "The FX on \"{track}\" are too heavy to keep up with playback (freeze the track with FX to play it)",
 
   "bake.job": "Commit",
 

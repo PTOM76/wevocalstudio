@@ -31,6 +31,8 @@ export class Player {
   onLoad: ((load: number) => void) | null = null
   /** プラグインが状態を保存したいとき（トラックの id か 'master'、項目の番号、base64） */
   onFxState: ((target: string, index: number, state: string) => void) | null = null
+  /** 先を走る方式で、計算が再生に間に合わないトラックがある（トラックの名前） */
+  onOverload: ((track: string) => void) | null = null
   private meterStarted = false
   /** 再生していないときの、キーボードで鳴らす音のためのグラフ（波形ブロックと MIDI ブロックは持たず、音源と FX の列だけ） */
   private monitor: Graph | null = null
@@ -233,6 +235,7 @@ export class Player {
       const host = new StreamHost(ctx)
       // Worker の中のプラグインが保存したい状態も、ノードのプラグインと同じく FX の項目に入れる
       host.onState = (id, index, state) => this.onFxState?.(id, index, state)
+      host.onOverload = (id) => this.onOverload?.(this.project?.tracks.find((x) => x.id === id)?.name ?? id)
       host.onGiveUp = (id) => {
         host.remove(id)
         this.antInfo += ` / stream gave up ${id}`
