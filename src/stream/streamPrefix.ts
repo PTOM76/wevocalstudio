@@ -14,11 +14,12 @@ export interface WorkerFx {
   manifest: PluginManifest
 }
 
-/** Worker で動かせる FX の項目か。外から足した wevocal の processor と VST、計算の processor がある組み込みの FX（EQ、フィルター）。WAM とほかの組み込みの FX はノードだけ */
+/** Worker で動かせる FX の項目か。外から足した wevocal の processor と VST、計算の processor がある組み込みの FX（EQ、フィルター、ディレイ）。WAM とほかの組み込みの FX はノードだけ */
 export function workerFx(s: FxSlot): WorkerFx | null {
   if (s.sidechain) return null
   const builtin = BUILTIN_PROCESSORS[s.plugin]
   if (builtin) {
+    if (builtin.when && !builtin.when(s.values)) return null
     const manifest = findPlugin(s.plugin)?.manifest
     return manifest ? { key: `${s.plugin}@builtin`, name: builtin.name, source: builtin.source, assets: () => ({}), manifest } : null
   }
