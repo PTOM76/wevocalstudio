@@ -55,6 +55,10 @@ pub fn run() {
             if let Some(exe) = vst32.into_iter().flatten().find(|p| p.exists()) {
                 host.set_vst32(exe);
             }
+            // onnx（ボーカル抽出など）をネイティブで動かす。onnxruntime の DLL は初めて使うときに取ってきて、ここに置く
+            if let Ok(dir) = app.path().app_data_dir() {
+                host.set_onnx(dir.join("onnxruntime"));
+            }
             let _ = HOST.set(host);
             Ok(())
         })
