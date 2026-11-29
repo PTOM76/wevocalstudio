@@ -12,6 +12,7 @@ import { loadMixer } from '../mixer/mixer'
 import { preparePitch } from '../dsp/pitch'
 import { wantSamplerPitch } from '../dsp/samplerPitch'
 import { songEnd, type Project } from '../project'
+import { audioProject } from './pitchFx'
 import { StreamHost, streamable } from '../stream/streamHost'
 /** 先を走る方式で、最初の分（助走のあと）を待つ長さ（ミリ秒）。助走があるので、かたまりより長めに待つ。間に合わないトラックは今回はノードで鳴らす */
 const STREAM_WAIT = 400
@@ -70,6 +71,7 @@ export class Player {
 
   /** from 秒から鳴らす。続けて呼ばれたら、グラフの組み直しは MIN_REBUILD ごとに 1 回までにして、最後の呼び出しだけを使う（連打でノードの作り直しが溜まって不安定になるため） */
   async play(p: Project, from: number) {
+    p = audioProject(p)
     const id = ++this.latest
     // 鳴らしたまま位置だけ動かせるときは短い間隔でよい（グラフを作り直さない）
     const light = this.playing && !!this.graph && !this.ant
@@ -192,6 +194,7 @@ export class Player {
 
   /** 再生中に変えたものだけを差し替える（位置はそのまま） */
   update(p: Project) {
+    p = audioProject(p)
     if (!this.playing || !this.graph) return
     // 先に作った音の元が変わったトラックは、先読みをやめてノードで鳴らす（次に再生を始めるまで）
     this.project = p
@@ -299,6 +302,7 @@ export class Player {
    * 再生を始めたら、次のかたまりから作らない（作っている途中のものは、再生が同じかたまりを待って使う）
    */
   async warm(p: Project, from: number) {
+    p = audioProject(p)
     const id = ++this.warmSeq
     // VST は読み込みの済んだ写しを先に作っておく（設定によらず。ノードで鳴らすときも、先に作るときも、DLL を読み込み直さずに戻せる）
     for (const s of fxLists(p).flatMap((l) => l ?? [])) {
@@ -439,6 +443,7 @@ export class Player {
 
   /** キーボードの音を鳴らす、離す。再生中は再生のグラフの音源で、していなければ、音源と FX の列だけのグラフで鳴らす */
   async monitorNote(p: Project, track: string, pitch: number, vel: number, on: boolean) {
+    p = audioProject(p)
     const send = (g: Graph) => (on ? g.noteOn(track, pitch, vel) : g.noteOff(track, pitch))
     // 押してすぐ離しても聞こえるように、離すのは鳴らしてから MONITOR_MIN 秒あとにする
     const id = `${track}:${pitch}`

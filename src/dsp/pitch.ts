@@ -8,6 +8,7 @@ import { markActivity } from 'pevenmui/debug'
 import { bakedTracks, ownAudible, CURVE_HOP, pitchEnvAt, type Block, type Project, type Source } from '../project'
 import type { DspRequest, PitchResponse } from './worker'
 import { samplerBlocks } from './samplerPitch'
+import { audioProject } from '../engine/pitchFx'
 
 type Req = DspRequest extends infer T ? (T extends { id: number } ? Omit<T, 'id'> : never) : never
 
@@ -220,6 +221,7 @@ function join(b: Block, pieces: Piece[]): { clip: Clip; from: number } {
 
 /** まだできていない音があるか */
 export function pitchPending(p: Project) {
+  p = audioProject(p)
   return [...p.blocks, ...samplerBlocks(p)].some((b) => blockReady(b) < 1)
 }
 
@@ -347,6 +349,7 @@ const SILENT = 1e6
  * part は、一部だけのプロジェクト（書き出し、先に作るかたまり、鍵盤の試聴）。頼んであるほかの分を入れ替えず、使っていない音も捨てずに、この分を先に作って、できるまでだけ待つ
  */
 export async function preparePitch(p: Project, around = 0, part = false) {
+  p = audioProject(p)
   markActivity('prepare pitch')
   const used = new Set<string>()
   const next = new Map<string, Want>()

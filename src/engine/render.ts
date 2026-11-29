@@ -1,5 +1,6 @@
 // 書き出し用の描画（全体、1 本のトラック、先に作って鳴らすためのかたまり）。再生と同じミキサーとグラフで作る
 import { fxLists, instrumentIds } from './params'
+import { audioProject } from './pitchFx'
 import { Graph } from './graph'
 import { prerollOf, subtree } from '../anticipate'
 import { markActivity } from 'pevenmui/debug'
@@ -44,6 +45,7 @@ export function scheduleAutomation(ctx: OfflineAudioContext, graph: Graph, p: Pr
 /** 全トラックをマスターまで混ぜた音（ステレオ）。書き出しの形式にするのは wevocal-lib の exportAudio */
 /** until を渡すと、そこまでの長さにする（範囲選択が曲の終わりより後ろまであるとき） */
 export async function renderMix(p: Project, until = 0, sampleRate = 48000, onProgress?: (p: number) => void, signal?: AbortSignal): Promise<Clip> {
+  p = audioProject(p)
   signal?.throwIfAborted()
   console.time('renderMix.pitch')
   await preparePitch(p, 0, true)
@@ -75,6 +77,7 @@ export async function renderMix(p: Project, until = 0, sampleRate = 48000, onPro
  * FX の余韻の分だけ前から流して捨てる（長すぎる余韻は 4 秒まで）。仕上げ（正規化など）は掛けない
  */
 export async function renderMixChunk(p: Project, start: number, dur: number, sampleRate = 48000): Promise<Clip> {
+  p = audioProject(p)
   const t0 = Math.max(0, start - Math.min(4, Math.max(0, ...p.tracks.map((t) => prerollOf(p, t)))))
   const lead = start - t0
   await preparePitch(p, 0, true)
@@ -99,6 +102,7 @@ export async function renderMixChunk(p: Project, start: number, dur: number, sam
  * 先に作って鳴らす（anticipate.ts）ためのもの。状態を作るため、FX の余韻の長さ（prerollOf）だけ前から流して、その分は捨てる
  */
 export async function renderTrackChunk(p: Project, trackId: string, start: number, dur: number, sampleRate: number): Promise<Float32Array[]> {
+  p = audioProject(p)
   const track = p.tracks.find((t) => t.id === trackId)
   if (!track) throw new Error('track not found')
   const t0 = Math.max(0, start - prerollOf(p, track))
@@ -141,6 +145,7 @@ export async function renderTrackChunk(p: Project, trackId: string, start: numbe
  * 自分の音量、パン、位相の反転、ミュート、ソロは含めない（書き出し先のトラックの状態として渡す）
  */
 export async function renderTrack(p: Project, trackId: string, length: number, sampleRate = 48000, signal?: AbortSignal): Promise<Clip> {
+  p = audioProject(p)
   const track = p.tracks.find((t) => t.id === trackId)
   if (!track) throw new Error('track not found')
   const chain = [...ancestors(p, track).reverse(), track]
