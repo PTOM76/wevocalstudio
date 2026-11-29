@@ -17,6 +17,17 @@ pub fn run() {
             if cfg!(debug_assertions) {
                 app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
             }
+            // メインのウィンドウ（設定の 1 つ目）。サブウィンドウ（WindowPortal が開く空のページ）だけを許し、ほかのページは開かせない
+            let config = app.config().app.windows[0].clone();
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .on_new_window(|url, _features| {
+                    if url.as_str() == "about:blank" {
+                        tauri::webview::NewWindowResponse::Allow
+                    } else {
+                        tauri::webview::NewWindowResponse::Deny
+                    }
+                })
+                .build()?;
             let cache = app.path().app_cache_dir()?.join("vst");
             let host = Arc::new(Host::new(cache));
             // プラグインの画面は UI のスレッドで開き、アプリのウィンドウの前に出す
