@@ -41,8 +41,6 @@ export class Player {
   private monitorOn = new Map<string, number>()
   /** 重いプラグインを持つトラックの音を、先に作って鳴らす（設定。anticipate.ts） */
   anticipative = false
-  /** 先に計算するトラックのうち、できるものは、同じプラグインを途切れずに先で動かし続ける方式にする（試験的。memo/anticipate-stream.md） */
-  anticipativeStream = false
   /** 先を走る方式の Worker の数（0 で自動） */
   streamWorkers = 0
   /** 先を走る方式の Worker と、読むだけのノード（使うときに作り、止めても残す） */
@@ -122,7 +120,8 @@ export class Player {
     const k0 = Math.floor(from / CHUNK)
     // 先を走る方式にできるトラックは、そちらで作り始める（かたまりは作らない）
     const ctx = this.ctx
-    const streamed = this.anticipativeStream ? first.filter((t) => streamable(p, t, ctx.sampleRate)) : []
+    // できるトラックは自動で先を走る方式にする（ノードと同じ音で、かたまりより途切れにくい）
+    const streamed = first.filter((t) => streamable(p, t, ctx.sampleRate))
     const chunked = first.filter((t) => !streamed.includes(t))
     if (streamed.length) this.antInfo += ` / stream ${streamed.length}`
     if (streamed.length) this.streamHost(ctx).workerCount = this.streamWorkers
