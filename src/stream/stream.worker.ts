@@ -1,5 +1,5 @@
 // 先を走る Worker。トラックごとに TrackStream を持ち、再生位置の AHEAD 先まで作り続けて、読むだけのノード（stream.reader.worklet.ts）へ送る（memo/anticipate-stream.md）
-import { installScope, loadProcessorSource, QUANTUM } from 'wevocal-lib/stream'
+import { installScope, loadProcessorSource, QUANTUM, setNativeVst } from 'wevocal-lib/stream'
 import type { ClipStore } from '../mixer/mixCore'
 import { TrackStream } from './trackStream'
 import type { ReaderMessage, StreamMessage } from './types'
@@ -74,8 +74,8 @@ function pump() {
   const until = now() + AHEAD * sampleRate
   const started = performance.now()
   const budget = [...tracks.values()].some((t) => !t.ready) ? 100 : 20
-  const qL = new Float32Array(QUANTUM)
-  const qR = new Float32Array(QUANTUM)
+  let qL = new Float32Array(BLOCK)
+  let qR = new Float32Array(BLOCK)
   for (let more = true; more && performance.now() - started < budget; ) {
     more = false
     for (const [id, t] of tracks) {
@@ -83,7 +83,10 @@ function pump() {
       if (t.write < t.discard) {
         const t0 = performance.now()
         const from = t.write
-        for (const z = Math.min(t.discard, t.write + BLOCK); t.write < z; t.write += QUANTUM) t.stream.render(t.write, qL, qR)
+        const n = Math.min(t.discard, t.write + BLOCK) - t.write
+        if (qL.length !== n) (qL = new Float32Array(n)), (qR = new Float32Array(n))
+        t.stream.renderBlock(t.write, n, qL, qR)
+        t.write += n
         measure(id, t, performance.now() - t0, t.write - from)
         more = true
         continue
@@ -94,11 +97,7 @@ function pump() {
       const L = new Float32Array(BLOCK)
       const R = new Float32Array(BLOCK)
       const t0 = performance.now()
-      for (let i = 0; i < BLOCK; i += QUANTUM) {
-        t.stream.render(t.write + i, qL, qR)
-        L.set(qL, i)
-        R.set(qR, i)
-      }
+      t.stream.renderBlock(t.write, BLOCK, L, R)
       measure(id, t, performance.now() - t0, BLOCK)
       t.port.postMessage({ type: 'block', frame: t.write, L, R } satisfies ReaderMessage, [L.buffer, R.buffer])
       t.write += BLOCK
@@ -118,6 +117,7 @@ scope.onmessage = (e) => {
   if (m.type === 'init') {
     sampleRate = m.sampleRate
     installScope(sampleRate)
+    setNativeVst(!!m.native)
   } else if (m.type === 'source') {
     const had = assets.get(m.key)
     if (!had) {

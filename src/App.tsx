@@ -7,7 +7,7 @@ import { useAddonFolder } from './useAddonFolder';
 import AppHeader from './AppHeader';
 import { DebugOverlay, reportAudioContext, countRender } from 'pevenmui/debug';
 import { isMobile, openNewWindow, openWindowCount, slot } from 'pevenmui/web';
-import { configurePlayback } from 'wevocal-lib';
+import { configurePlayback, isNative } from 'wevocal-lib';
 import { UpdatePrompt, checkForUpdate, promptUpdate } from 'pevenmui/pwa';
 import { AUDIO_ACCEPT, readWvsp } from 'wevocal-lib';
 import { app } from './appConfig';
@@ -133,7 +133,8 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
     player.current.onOverload = (track) => setNotice(t('toast.streamOverload', { track }));
   }, [doc.setFxState, t]);
   // 重いプラグインを先に計算して鳴らすか（設定）
-  player.current.anticipative = p.settings.anticipativeFx;
+  // ネイティブ版は VST をネイティブ側で動かすため、先に計算する方式を常に使う（ネイティブの VST は先を走る方式の Worker から呼ぶ）
+  player.current.anticipative = p.settings.anticipativeFx || isNative();
   player.current.chunkCacheMb = p.settings.anticipativeCacheMb;
   player.current.warmWhileStopped = p.settings.anticipateWhileStopped;
   player.current.streamWorkers = p.settings.streamWorkers;

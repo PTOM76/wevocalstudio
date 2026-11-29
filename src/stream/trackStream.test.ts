@@ -127,4 +127,27 @@ describe('TrackStream', () => {
     for (let f = 2; f < 200; f++) out = run(s, f * QUANTUM)
     expect(out.L[0]).toBeCloseTo(0.25, 4)
   })
+
+  it('ブロックごとに作っても、128 サンプルずつ作るのと同じ音になる（オートメーションと子を含む）', () => {
+    const make = () => {
+      const s = new TrackStream(SR, clips)
+      s.setVoices([voice], 0, false)
+      s.setGain(0.7)
+      s.setSlots([slot({ auto: { gain: [{ t: 0, v: -6 }, { t: 0.1, v: 6 }] } })])
+      s.setKids([{ gain: 1, pan: 0.3, slots: [slot()], voices: [voice], kids: [] }], 0, false)
+      return s
+    }
+    const a = make()
+    const b = make()
+    const n = QUANTUM * 8
+    const bl = new Float32Array(n)
+    const br = new Float32Array(n)
+    for (let f = 0; f < n * 4; f += n) {
+      b.renderBlock(f, n, bl, br)
+      for (let q = 0; q < n; q += QUANTUM) {
+        const x = run(a, f + q)
+        for (let i = 0; i < QUANTUM; i += 17) expect(bl[q + i]).toBeCloseTo(x.L[i], 6)
+      }
+    }
+  })
 })

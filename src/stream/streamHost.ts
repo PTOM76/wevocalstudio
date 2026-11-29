@@ -1,5 +1,5 @@
 // 先を走る方式のメインスレッドの側。Worker（stream.worker.ts）と、トラックごとの読むだけのノードを組み、プロジェクトの変更を送る（memo/anticipate-stream.md）
-import { findInstrument, migrateValues, type Clip, type FxSlot } from 'wevocal-lib'
+import { findInstrument, isNative, migrateValues, type Clip, type FxSlot } from 'wevocal-lib'
 import { processorName } from 'wevocal-lib/stream'
 import { prerollOf } from '../anticipate'
 import { piecesFor } from '../dsp/pitch'
@@ -187,7 +187,7 @@ export class StreamHost {
           this.onGiveUp?.(e.data.id)
         }
       }
-      worker.postMessage({ type: 'init', sampleRate: this.ctx.sampleRate } satisfies StreamMessage)
+      worker.postMessage({ type: 'init', sampleRate: this.ctx.sampleRate, native: isNative() } satisfies StreamMessage)
       this.workers.push({ worker, sources: new Map(), clips: new Set() })
     }
   }
