@@ -14,6 +14,7 @@ import { wantSamplerPitch } from '../dsp/samplerPitch'
 import { songEnd, type Project } from '../project'
 import { audioProject } from './pitchFx'
 import { StreamHost, streamable } from '../stream/streamHost'
+import { isNative } from 'wevocal-lib'
 /** 先を走る方式で、最初の分（助走のあと）を待つ長さ（ミリ秒）。助走があるので、かたまりより長めに待つ。間に合わないトラックは今回はノードで鳴らす */
 const STREAM_WAIT = 400
 /** 再生中に先読みのかたまりを同時に作る数（トラックごとに 1 つ） */
@@ -90,7 +91,7 @@ export class Player {
     if (this.playing && this.graph && this.ctx && !this.ant && !this.stream?.ids.length) {
       this.from = from
       this.startedAt = this.ctx.currentTime + 0.01
-      this.fxLatency = maxTrackLatency(p, this.ctx.sampleRate)
+      this.fxLatency = maxTrackLatency(p, this.ctx.sampleRate, true)
       this.graph.reposition(p, this.startedAt - from)
       preparePitch(p, from).catch(() => {})
       return
@@ -103,7 +104,7 @@ export class Player {
     const id = ++this.seq
     this.starting = true
     this.ctx ??= new AudioContext()
-    this.fxLatency = maxTrackLatency(p, this.ctx.sampleRate)
+    this.fxLatency = maxTrackLatency(p, this.ctx.sampleRate, true)
     // iPhone、iPad はマナーモードでも鳴るように、再生の音声セッションにしてから起こす（wevocal-lib。WeVocalSynth と同じ）
     // ミキサー（AudioWorklet）の読み込みも待つ（AudioContext ごとに 1 回だけ）
     await Promise.all([startContext(this.ctx, 'player'), loadMixer(this.ctx), preloadFx(this.ctx, ...fxLists(p)), preloadInstruments(this.ctx, instrumentIds(p))])
@@ -124,7 +125,8 @@ export class Player {
     const ctx = this.ctx
     // できるトラックは自動で先を走る方式にする（ノードと同じ音で、かたまりより途切れにくい）
     const streamed = first.filter((t) => streamable(p, t, ctx.sampleRate))
-    const chunked = first.filter((t) => !streamed.includes(t))
+    // ネイティブ版は、先を走る方式にできないトラックを先に描かず、ノードで鳴らす（VST は受け渡し口でネイティブ側が速く計算する。nativeRing.ts）
+    const chunked = isNative() ? [] : first.filter((t) => !streamed.includes(t))
     if (streamed.length) this.antInfo += ` / stream ${streamed.length}`
     if (streamed.length) this.streamHost(ctx).workerCount = this.streamWorkers
     const streaming = streamed.length ? this.streamHost(ctx).prepare(p, streamed.map((t) => t.id), from, STREAM_WAIT) : null
@@ -186,7 +188,7 @@ export class Player {
         }
       }
       this.project = p
-      this.fxLatency = maxTrackLatency(p, this.ctx!.sampleRate)
+      this.fxLatency = maxTrackLatency(p, this.ctx!.sampleRate, true)
     }
     // ピッチを変えた波形ブロックは、ここから近い所（これから鳴る所）から作り直す。できたかたまりから鳴る（update）
     preparePitch(p, from).catch(() => {})

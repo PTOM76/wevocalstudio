@@ -15,9 +15,9 @@ export const MONITOR_MIN = 0.15
 export const instrumentIds = (p: Project) => p.tracks.flatMap((t) => (t.instrument ? [t.instrument.plugin] : []))
 
 /** トラックの波形ブロックから出口までの遅れの最大（秒） */
-export const trackLatency = (p: Project, t: Track, sampleRate: number) =>
-  [t, ...ancestors(p, t)].reduce((sum, x) => sum + chainLatency(liveSlots(x), sampleRate), 0)
-export const maxTrackLatency = (p: Project, sampleRate: number) => Math.max(0, ...p.tracks.map((t) => trackLatency(p, t, sampleRate)))
+export const trackLatency = (p: Project, t: Track, sampleRate: number, realtime = false) =>
+  [t, ...ancestors(p, t)].reduce((sum, x) => sum + chainLatency(liveSlots(x), sampleRate, realtime), 0)
+export const maxTrackLatency = (p: Project, sampleRate: number, realtime = false) => Math.max(0, ...p.tracks.map((t) => trackLatency(p, t, sampleRate, realtime)))
 
 /** トラックの MIDI ブロックの識別（変わったら、送った音符を取り消して送り直す） */
 export const midiSig = (p: Project, track: string) => {

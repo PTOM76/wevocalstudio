@@ -460,7 +460,8 @@ export class Graph {
       list.push(...this.blockVoices(b, pieces))
     }
     // FX の遅れ（秒）が違うトラックをそろえる: 波形ブロックから出口までの遅れが、どのトラックも同じになるように入口で遅らせる
-    const late = new Map(p.tracks.map((t) => [t.id, trackLatency(p, t, this.ctx.sampleRate)]))
+    // 再生では、ネイティブ版の VST の受け渡し口の遅れも補う（先を走る方式のトラックは VST を Worker で掛けるので足さない）
+    const late = new Map(p.tracks.map((t) => [t.id, trackLatency(p, t, this.ctx.sampleRate, this.ctx instanceof AudioContext && !this.streamed.has(t.id))]))
     const slowest = Math.max(0, ...late.values())
     for (const t of p.tracks) {
       const n = this.tracks.get(t.id)!
