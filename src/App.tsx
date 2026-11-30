@@ -1,4 +1,5 @@
 // 画面の組み立て。上のバー、時間軸、選んだ波形ブロックの欄、ステータスバー、ダイアログ
+import { isStandalone } from 'pevenmui/web';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { DockArea, NoticeMessage, editBarEnabled, useAddonInstall, ContextMenu, SliderResetContext, TempoField, FULL_HEIGHT, WindowFocusContext, WindowModeContext, autoWindowMode, useConfirm, useMobileLayout, DocumentTabs } from 'pevenmui';
@@ -207,6 +208,11 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
   });
 
   const tabs = useProjectTabs({ store: doc.store, files, name: fileName, setName: setFileName, cursor, setCursor, view, setView, stop, dirty: files.dirty });
+  // タイトルにプロジェクトの名前を出す（WeVocalSynth と同じ。インストールした PWA とネイティブ版は窓のタイトルバーにアプリの名前があるので、名前だけ）
+  useEffect(() => {
+    const name = ``
+    document.title = isStandalone() ? name : ` - WeVocal Studio`
+  }, [fileName, files.dirty]);
   const closeTab = (id: string) =>
     void (tabs.dirtyOf(id) ? confirm({ message: t('confirm.discard'), okLabel: t('confirm.discardOk'), danger: true }) : Promise.resolve(true)).then((ok) => ok && tabs.close(id, () => newProject(p.settings.defaultBpm)));
   const midiFiles = useMidiFiles({ project, fileName, t, notify: setNotice, fail, onPending: (m) => dialogs.open('midiImport', m) });

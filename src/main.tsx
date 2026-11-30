@@ -14,6 +14,14 @@ import { app } from './appConfig'
 import { i18n, t } from './i18n'
 import { loadSettings, useSettings, type Settings } from './settings/settings'
 
+// ネイティブ版（Tauri）は、WebView2 の既定の右クリックのメニュー（戻る、再読み込み、検証）を出さない。文字の入力欄ではコピーや貼り付けのために残す
+if ('__TAURI_INTERNALS__' in window) {
+  window.addEventListener('contextmenu', (e) => {
+    const el = e.target as HTMLElement | null
+    if (!el?.closest('input, textarea, [contenteditable="true"]')) e.preventDefault()
+  })
+}
+
 preventPageZoom()
 // 導入したプラグインの置き場（Cache Storage と、追加機能と共用する保存先のフォルダー）を決めて、読む（FX の列が使う）
 setPluginStore(createPackageStore({ cache: 'wevocal-plugins', folder: packageFolderOf(addonsContext.addons.folder, 'plugin.') }))

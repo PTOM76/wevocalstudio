@@ -23,6 +23,10 @@ pub fn run() {
             let opener = app.handle().clone();
             let count = std::sync::atomic::AtomicUsize::new(0);
             tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                // ページのタイトル（プロジェクトの名前）を窓のタイトルにする（インストールした PWA と同じ）
+                .on_document_title_changed(|window, title| {
+                    let _ = window.set_title(&title);
+                })
                 .on_new_window(move |url, features| {
                     if url.as_str() != "about:blank" {
                         return tauri::webview::NewWindowResponse::Deny;
@@ -40,6 +44,23 @@ pub fn run() {
                     }
                 })
                 .build()?;
+            // 閉じるボタン: ページに保存していない変更の確認を頼む（WebView2 は窓を閉じるときに beforeunload の確認を出さない）。
+            // ページが答えないときに閉じられなくならないよう、3 秒以内にもう一度押したら確認せずに閉じる
+            if let Some(main) = app.get_webview_window("main") {
+                let w = main.clone();
+                let last = std::sync::Mutex::new(None::<std::time::Instant>);
+                main.on_window_event(move |e| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                        let mut l = last.lock().unwrap();
+                        if l.is_some_and(|t| t.elapsed().as_secs() < 3) {
+                            return;
+                        }
+                        *l = Some(std::time::Instant::now());
+                        api.prevent_close();
+                        let _ = w.eval("(window.__wevocalRequestClose || (() => fetch('http://wevocal.localhost/app/close', { method: 'POST' })))()");
+                    }
+                });
+            }
             let cache = app.path().app_cache_dir()?.join("vst");
             let host = Arc::new(Host::new(cache));
             // プラグインの画面は UI のスレッドで開き、アプリのウィンドウの前に出す
@@ -61,6 +82,9 @@ pub fn run() {
             }
             // 関連付けたファイルをダブルクリックして起動したとき、そのファイルを画面に渡す
             host.set_launch(std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect());
+            // ページが閉じてよいと答えたら、アプリを終える（VST の画面などのほかの窓も閉じる）
+            let exit = app.handle().clone();
+            host.set_close(Arc::new(move || exit.exit(0)));
             let _ = HOST.set(host);
             Ok(())
         })
