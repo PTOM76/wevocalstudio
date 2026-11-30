@@ -33,8 +33,16 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "fileAssociations": [{ "ext": ["wvst", "wvstudio"], "name": "WeVocal Studio Project", "description": "WeVocal Studio Project", "role": "Editor", "mimeType": "application/x-wevocalstudio-project" }],
     "resources": { "../wevocal-lib/native/target/i686-pc-windows-msvc/release/wevocal-vst32.exe": "wevocal-vst32.exe" },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhBQzJGMkI1NkI1RDA5ODcKUldTSENWMXJ0ZkxDaXVsQitZNlMwaDFkMEJtSytxM0U2TkI1Q2pWbkVncTkyWFpmc3loR3M1cGgK",
+      "endpoints": ["https://wevocalstudio.pitan76.net/native/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

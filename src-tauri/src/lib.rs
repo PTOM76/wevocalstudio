@@ -1,5 +1,6 @@
 // ネイティブ版の本体。今の画面（Vite のビルド）を WebView2 で開き、ネイティブの機能（VST のホストなど。wevocal-lib/native）を独自のスキーム wevocal:// で出す
 mod dsp;
+mod update;
 
 use std::sync::{Arc, OnceLock};
 use tauri::Manager;
@@ -10,6 +11,7 @@ static HOST: OnceLock<Arc<Host>> = OnceLock::new();
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // 処理（VST の計算など）は画面のスレッドを止めないよう、別のスレッドで答える
         .register_asynchronous_uri_scheme_protocol("wevocal", |_ctx, request, responder| {
             let Some(host) = HOST.get().cloned() else { return };
@@ -88,7 +90,9 @@ pub fn run() {
             let exit = app.handle().clone();
             host.set_close(Arc::new(move || exit.exit(0)));
             // ピッチの処理などをネイティブで（Worker が wasm の代わりに呼ぶ）
-            host.set_extra(Arc::new(dsp::handle));
+            // アプリの更新（/app/update）と、ピッチの処理など（/dsp）
+            let updater = app.handle().clone();
+            host.set_extra(Arc::new(move |m, p, q, b| update::handle(&updater, p).or_else(|| dsp::handle(m, p, q, b))));
             let _ = HOST.set(host);
             Ok(())
         })
