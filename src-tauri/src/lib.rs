@@ -59,6 +59,8 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 host.set_onnx(dir.join("onnxruntime"));
             }
+            // 関連付けたファイルをダブルクリックして起動したとき、そのファイルを画面に渡す
+            host.set_launch(std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect());
             let _ = HOST.set(host);
             Ok(())
         })

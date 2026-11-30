@@ -1,4 +1,5 @@
 // プロジェクトの開く、保存（上書きと名前を付けて）、書き出し、最近使用したファイル、OS から開く、閉じる前の確認（WeVocalSynth と同じ PevenMUI の fileAccess）
+import { nativeLaunchFiles } from 'wevocal-lib'
 import { useEffect, useRef, useState } from 'react'
 import { startJob, useFilesPicker, useLeaveGuard, useRecentFiles } from 'pevenmui'
 import { canSaveToFolder, configureFileAccess, fileRefOf, saveToFolder, initFileAccess, overwriteTarget, pickSaveTarget, rememberLaunched, type SavedFile } from 'pevenmui/web'
@@ -287,6 +288,8 @@ export function useProjectFile(o: {
         openRef.current([f])
       })
     })
+    // ネイティブ版は、関連付けたファイルから起動したとき、そのファイルをネイティブ側から受け取る
+    void nativeLaunchFiles().then((files) => files.length && openRef.current(files))
   }, [])
 
   return {

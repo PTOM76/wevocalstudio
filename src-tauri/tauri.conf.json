@@ -33,6 +33,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "fileAssociations": [{ "ext": ["wvst", "wvstudio"], "name": "WeVocal Studio Project", "description": "WeVocal Studio Project", "role": "Editor", "mimeType": "application/x-wevocalstudio-project" }],
     "resources": { "../wevocal-lib/native/target/i686-pc-windows-msvc/release/wevocal-vst32.exe": "wevocal-vst32.exe" },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   }
