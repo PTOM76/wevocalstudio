@@ -20,7 +20,8 @@
     "build:addons": "node scripts/build-addons.mjs",
     "docs:shots": "node scripts/screenshots/run.mjs",
     "test": "vitest run",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "release:native": "node scripts/release-native.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",

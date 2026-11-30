@@ -41,7 +41,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhBQzJGMkI1NkI1RDA5ODcKUldTSENWMXJ0ZkxDaXVsQitZNlMwaDFkMEJtSytxM0U2TkI1Q2pWbkVncTkyWFpmc3loR3M1cGgK",
-      "endpoints": ["https://wevocalstudio.pitan76.net/native/latest.json"],
+      "endpoints": ["https://github.com/PTOM76/wevocalstudio/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
   }
