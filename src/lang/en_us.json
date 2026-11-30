@@ -1053,6 +1053,7 @@
   "plugins.missing.intro": "This project uses plugins that are not installed. Plugins you do not install are bypassed.",
   "plugins.missing.notFound": "Not in the catalog",
   "plugins.missing.close": "Close",
+  "plugins.missing.local": "Install from this PC",
 
   "optimize.title": "Save Optimized",
   "optimize.help": "Saves a lighter copy of the project as a separate file. The current project is not changed",

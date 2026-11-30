@@ -1053,6 +1053,7 @@
   "plugins.missing.intro": "このプロジェクトで使用しているプラグインのうち、インストールされていないものがあります。インストールしないプラグインは素通しになります。",
   "plugins.missing.notFound": "カタログにありません",
   "plugins.missing.close": "閉じる",
+  "plugins.missing.local": "このパソコンから導入",
 
   "optimize.title": "最適化して保存",
   "optimize.help": "プロジェクトを軽くして、別のファイルとして保存します。今のプロジェクトは変わりません",
