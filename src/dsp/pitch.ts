@@ -3,7 +3,7 @@
 // 再生位置（止まっていれば編集カーソル）に近いかたまりから作り、できたものから鳴らす。
 // 近い所は先に軽い方式で下見の音を作って鳴らし、高品質のかたまりができたら差し替える（間に合わない所を無音にしない）。
 // Worker は CPU のコアに合わせて複数使う。作ったかたまりは、使われなくなってもしばらく残す（戻したときに作り直さない）
-import { ALGORITHM_ID, type Clip } from 'wevocal-lib'
+import { ALGORITHM_ID, isNative, type Clip } from 'wevocal-lib'
 import { markActivity } from 'pevenmui/debug'
 import { bakedTracks, ownAudible, CURVE_HOP, pitchEnvAt, type Block, type Project, type Source } from '../project'
 import type { DspRequest, PitchResponse } from './worker'
@@ -21,7 +21,8 @@ let nextId = 1
 const waiting = new Map<number, { done: (r: PitchResponse) => void; progress?: (p: number) => void }>()
 
 function makeWorker() {
-  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  // ネイティブ版は、Worker がネイティブ側の処理を呼ぶ（名前で知らせる）
+  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: isNative() ? 'native' : 'dsp' })
   w.onmessage = (e: MessageEvent<PitchResponse>) => {
     const m = e.data
     const h = waiting.get(m.id)

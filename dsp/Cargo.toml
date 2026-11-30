@@ -8,7 +8,7 @@ edition = "2021"
 wevocal-lib = { path = "../../wevocalsynth/wevocal-lib" }
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 [profile.release]
 opt-level = 3

@@ -291,3 +291,8 @@ mod tests {
         }
     }
 }
+
+/// 結果を取り出す（ネイティブ版のアプリが、output_ptr の代わりに使う。同じスレッドで呼んだ結果）
+pub fn take_output() -> Vec<f32> {
+    OUTPUT.with(|o| std::mem::take(&mut *o.borrow_mut()))
+}

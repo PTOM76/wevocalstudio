@@ -1,4 +1,6 @@
 // ネイティブ版の本体。今の画面（Vite のビルド）を WebView2 で開き、ネイティブの機能（VST のホストなど。wevocal-lib/native）を独自のスキーム wevocal:// で出す
+mod dsp;
+
 use std::sync::{Arc, OnceLock};
 use tauri::Manager;
 use wevocal_native::protocol::Host;
@@ -85,6 +87,8 @@ pub fn run() {
             // ページが閉じてよいと答えたら、アプリを終える（VST の画面などのほかの窓も閉じる）
             let exit = app.handle().clone();
             host.set_close(Arc::new(move || exit.exit(0)));
+            // ピッチの処理などをネイティブで（Worker が wasm の代わりに呼ぶ）
+            host.set_extra(Arc::new(dsp::handle));
             let _ = HOST.set(host);
             Ok(())
         })

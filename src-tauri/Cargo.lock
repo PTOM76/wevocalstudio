@@ -4145,6 +4145,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "wevocal-lib"
+version = "0.1.0"
+
+[[package]]
 name = "wevocal-native"
 version = "0.1.0"
 dependencies = [
@@ -4171,6 +4175,14 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-log",
  "wevocal-native",
+ "wevocalstudio-dsp",
+]
+
+[[package]]
+name = "wevocalstudio-dsp"
+version = "0.1.0"
+dependencies = [
+ "wevocal-lib",
 ]
 
 [[package]]
