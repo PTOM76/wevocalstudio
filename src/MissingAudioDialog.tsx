@@ -1,9 +1,9 @@
 // ほかの DAW から読み込んだとき見つからなかった音声（Source の missing）に、ファイルを選んで割り当てる。フォルダーを選ぶと、中からパスと名前でまとめて探す。割り当てるまでは無音の仮の音
 import { Box, Button, DialogActions, DialogContent, LinearProgress, Typography } from '@mui/material'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { WindowDialog, pevenFont } from 'pevenmui'
 import { pickFolderFiles } from 'pevenmui/web'
-import { AUDIO_ACCEPT, decodeFile, type Clip } from 'wevocal-lib'
+import { AUDIO_ACCEPT, decodeFile, isNative, readNativeAudio, type Clip } from 'wevocal-lib'
 import { matchAudio } from './exchange/fromExchange'
 import { useT } from './i18n'
 import type { Project } from './project'
@@ -22,6 +22,28 @@ export default function MissingAudioDialog(p: { open: boolean; project: Project;
   /** フォルダーから探している間の進み具合（探している間は total が 0、読み込み中は読み込んだ数と見つかった数と名前） */
   const [progress, setProgress] = useState<{ done: number; total: number; name: string } | null>(null)
   const missing = p.project.sources.filter((s) => s.missing)
+  // ネイティブ版は、元の場所（読み込んだプロジェクトに書かれたパス）から直接読んで割り当てる。見つからなかったものだけ、手で選ぶ
+  const tried = useRef(new Set<string>())
+  useEffect(() => {
+    if (!p.open || !isNative()) return
+    const todo = missing.filter((s) => !tried.current.has(s.id))
+    if (!todo.length) return
+    for (const s of todo) tried.current.add(s.id)
+    void (async () => {
+      const list: AudioAssignment[] = []
+      for (const s of todo) {
+        const buf = await readNativeAudio(s.missing!)
+        if (!buf) continue
+        const name = s.missing!.split(/[\\/]/).pop() ?? s.missing!
+        try {
+          list.push({ source: s.id, clip: await decodeFile(new File([buf], name)), name })
+        } catch {
+          // 読めない形式は手で選んでもらう
+        }
+      }
+      if (list.length) p.onAssign(list)
+    })()
+  }, [p.open, missing.length])
   const pick = (id: string) => {
     setTarget(id)
     input.current?.click()
