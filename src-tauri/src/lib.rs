@@ -228,6 +228,14 @@ fn window_api(app: &tauri::AppHandle, path: &str, q: &std::collections::HashMap<
         }
         // 画面にドロップしたファイルの場所（drop_paths.rs。取ったら消える）
         "/app/dropped" => Some(Ok(serde_json::to_vec(&drop_paths::take()).unwrap_or_default())),
+        // マウスの左ボタンが押されているか（別の窓を端に寄せて離した瞬間を知る。Windows だけ。ほかの OS は null）
+        "/app/pointer" => {
+            #[cfg(windows)]
+            let down = serde_json::json!(unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x01) } as u16 & 0x8000 != 0);
+            #[cfg(not(windows))]
+            let down = serde_json::Value::Null;
+            Some(Ok(down.to_string().into_bytes()))
+        }
         "/app/fullscreen" => {
             let w = q.get("label").and_then(|l| app.get_webview_window(l)).or_else(|| app.get_webview_window("main"));
             if let Some(w) = w {
