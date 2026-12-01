@@ -48,7 +48,10 @@ pub fn run() {
             let host = Arc::new(Host::new(cache));
             // プラグインの画面は UI のスレッドで開き、アプリのウィンドウの前に出す
             let handle = app.handle().clone();
+            #[cfg(windows)]
             let owner = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map_or(0, |h| h.0 as isize);
+            #[cfg(not(windows))]
+            let owner = 0;
             host.set_ui(Box::new(move |f| { let _ = handle.run_on_main_thread(f); }), owner);
             // 音の処理の呼び出しは、127.0.0.1 の窓口で受ける（独自のスキームより速い）
             if let Err(e) = host.start_server() {

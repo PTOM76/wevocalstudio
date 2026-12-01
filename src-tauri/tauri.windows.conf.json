@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeDevCommand": "cargo build --release --target i686-pc-windows-msvc --bin wevocal-vst32 --manifest-path wevocal-lib/native/Cargo.toml && npm run dev",
+    "beforeBuildCommand": "cargo build --release --target i686-pc-windows-msvc --bin wevocal-vst32 --manifest-path wevocal-lib/native/Cargo.toml && npm run build"
+  },
+  "bundle": {
+    "targets": [
+      "nsis"
+    ],
+    "resources": {
+      "../wevocal-lib/native/target/i686-pc-windows-msvc/release/wevocal-vst32.exe": "wevocal-vst32.exe"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "both"
+      }
+    }
+  }
+}
