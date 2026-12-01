@@ -18,6 +18,9 @@ export interface TrackNodes {
   cache: GainNode
   /** 先を走る方式で Worker が作った音の入口（FX の列の入口へ入れる。Worker で掛けなかった後ろの FX をノードで掛ける。ミュートとソロはここで切る） */
   pre: GainNode
+  /** cache と pre の音も comp と同じだけ遅らせる（ほかのトラックとそろえる） */
+  cacheComp: DelayNode
+  preComp: DelayNode
   /** サイドチェーンの取り出し口（パンのあとの音。ほかのトラックの FX がこれを聞く） */
   tap: GainNode
   /** センド（送り先のトラックの id → 送る量のゲイン） */
@@ -334,9 +337,11 @@ export class Graph {
     input.connect(fx.input)
     fx.output.connect(pan)
     const cache = this.ctx.createGain()
-    cache.connect(fx.output)
+    const cacheComp = this.ctx.createDelay(1)
+    cache.connect(cacheComp).connect(fx.output)
     const pre = this.ctx.createGain()
-    pre.connect(fx.input)
+    const preComp = this.ctx.createDelay(1)
+    pre.connect(preComp).connect(fx.input)
     const split = this.ctx.createChannelSplitter(2)
     const meter: [AnalyserNode, AnalyserNode] = [Graph.analyser(this.ctx), Graph.analyser(this.ctx)]
     pan.connect(split)
@@ -344,7 +349,7 @@ export class Graph {
     split.connect(meter[0], 0)
     split.connect(meter[1], 1)
     // 出し先（マスターか親のトラック）は sync でつなぐ
-    return { input, comp, cache, pre, tap, sends: new Map(), inst: null, pan, fx, split, meter, dest: '' }
+    return { input, comp, cache, pre, cacheComp, preComp, tap, sends: new Map(), inst: null, pan, fx, split, meter, dest: '' }
   }
 
   /** 波形ブロックの声の一覧をミキサーに送る。変わっていない声はそのまま鳴り続け、差し替えた声は FADE でつなぐ（smooth のとき） */
@@ -417,6 +422,8 @@ export class Graph {
       n.comp.disconnect()
       n.cache.disconnect()
       n.pre.disconnect()
+      n.cacheComp.disconnect()
+      n.preComp.disconnect()
       for (const g of n.sends.values()) g.disconnect()
       n.tap.disconnect()
       n.input.disconnect()
@@ -465,7 +472,8 @@ export class Graph {
     const slowest = Math.max(0, ...late.values())
     for (const t of p.tracks) {
       const n = this.tracks.get(t.id)!
-      setParam(n.comp.delayTime, Math.min(1, slowest - late.get(t.id)!), at)
+      const lag = Math.min(1, slowest - late.get(t.id)!)
+      for (const d of [n.comp, n.cacheComp, n.preComp]) setParam(d.delayTime, lag, at)
       this.mixers.node(t.id, n.comp)
     }
     this.mixers.syncClips(used, new Set(p.sources.map((s) => clipId(s.clip))))
@@ -506,6 +514,8 @@ export class Graph {
       n.comp.disconnect()
       n.cache.disconnect()
       n.pre.disconnect()
+      n.cacheComp.disconnect()
+      n.preComp.disconnect()
       for (const g of n.sends.values()) g.disconnect()
       n.tap.disconnect()
       n.input.disconnect()
