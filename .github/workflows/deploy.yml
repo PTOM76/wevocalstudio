@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 前の push からの変更が PWA 版に関係するか（ネイティブ版だけの変更なら、公開しない。scripts/changes.mjs）
+  # 前の push からの変更が PWA 版に関係するか（ネイティブ版だけの変更なら、公開しない。scripts/changes.mjs）。
+  # 判定に関係なく公開したいときは、Actions の画面から手動で実行する（workflow_dispatch は必ず公開する）
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -36,7 +37,12 @@ jobs:
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git submodule sync --recursive
           git submodule update --init --recursive
-          node scripts/changes.mjs "$BEFORE" "${{ github.sha }}" || echo pwa=true >> "$GITHUB_OUTPUT"
+          # 作らないのは、テストが通り、判定がはっきり pwa=false と答えたときだけ（エラーや迷うときは作る）
+          if node --test scripts/changes.test.mjs > /dev/null && out=$(node scripts/changes.mjs "$BEFORE" "${{ github.sha }}") && echo "$out" | grep -qx 'pwa=false'; then
+            echo pwa=false >> "$GITHUB_OUTPUT"
+          else
+            echo pwa=true >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     needs: changes

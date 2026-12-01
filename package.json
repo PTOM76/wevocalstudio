@@ -22,7 +22,8 @@
     "test": "vitest run",
     "tauri": "tauri",
     "release:native": "node scripts/release-native.mjs",
-    "changes": "node scripts/changes.mjs"
+    "changes": "node scripts/changes.mjs",
+    "test:changes": "node --test scripts/changes.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
