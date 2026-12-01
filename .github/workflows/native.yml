@@ -30,11 +30,14 @@ jobs:
         run: |
           tag="${{ github.ref_name }}"
           repo="${{ github.repository }}"
-          # 前の失敗で残った下書きがあれば使う
-          if ! gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
-            gh release create "$tag" --repo "$repo" --verify-tag --draft --title "$RELEASE_NAME" --notes ""
+          # 前の失敗で残った下書きがあれば使う（一覧から探す。タグから引く API は下書きを返さない）
+          id=$(gh api "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id" | head -n1)
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/$repo/releases" -f tag_name="$tag" -f name="$RELEASE_NAME" -f body="" -F draft=true --jq .id)
           fi
-          id=$(gh release view "$tag" --repo "$repo" --json databaseId --jq .databaseId)
+          echo "release id: $id"
+          test -n "$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     needs: release
@@ -99,6 +102,8 @@ jobs:
           releaseId: ${{ needs.release.outputs.id }}
           # 番号が渡らなくても、タグから下書きを探して上げる
           tagName: ${{ github.ref_name }}
+          # 既存の下書きにタグの名前で上げるときは true が要る（tauri-action の README）
+          releaseDraft: true
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
@@ -109,3 +114,11 @@ jobs:
       contents: write
     steps:
       # 下書きにファイルが無ければ公開しない（空のリリースを出さない）
+      - shell: bash
+        run: |
+          repo="${{ github.repository }}"
+          id="${{ needs.release.outputs.id }}"
+          n=$(gh api "repos/$repo/releases/$id" --jq '.assets | length')
+          echo "assets: $n"
+          test "$n" -gt 0
+          gh api -X PATCH "repos/$repo/releases/$id" -F draft=false -f make_latest=true --jq '.html_url'
