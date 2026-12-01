@@ -1,4 +1,4 @@
-// scripts/changes.mjs の振り分けのテスト（node --test scripts/changes.test.mjs）
+// scripts/changes.mjs の振り分けのテスト（node --test scripts/test-changes.mjs）
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { classify, decide } from './changes.mjs'

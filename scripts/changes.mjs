@@ -17,7 +17,7 @@ export const NEITHER = [
   /(^|\/)(README|AGENTS|CLAUDE|CHANGELOG|TASK|HANDOFF)\.md$/,
   /\.test\.tsx?$/,
   /^scripts\/screenshots\//,
-  /^scripts\/changes\.mjs$/,
+  /^scripts\/(test-)?changes\.mjs$/,
   /^\.github\/(?!workflows\/(deploy|native)\.yml$)/,
 ]
 
