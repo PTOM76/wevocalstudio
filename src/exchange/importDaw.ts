@@ -1,10 +1,11 @@
 // ほかの DAW のプロジェクト（.rpp、.dawproject、それらを入れた zip）を開く（memo/daw-exchange.md）。音声は zip の中か、一緒に選んだファイルから名前で探す
 import { readZip } from 'pevenmui/web'
-import { decodeFile, externalPackage, findPlugin, installedPlugins, vstParamsFromChunk, type Clip } from 'wevocal-lib'
+import { decodeFile, externalPackage, findPlugin, installedPlugins, installPackage, jsfxPackage, readReaperJsfx, vstParamsFromChunk, type Clip, type PluginManifest } from 'wevocal-lib'
 import type { Project } from '../project'
 import { readDawproject } from './dawprojectRead'
 import { baseName, fromExchange } from './fromExchange'
 import { readRpp } from './rppRead'
+import { jsToBuiltin } from './reaperBuiltin'
 import { readFxp, readVstPreset } from './vstPreset'
 import type { XProject } from './exchange'
 import type { ReaperPitchMap } from './reaperPitch'
@@ -88,7 +89,8 @@ export async function importDaw(files: File[], pitchMap?: ReaperPitchMap): Promi
       console.warn('Failed to decode audio for DAW import', { path, error: e })
     }
   }
-  const { project, missing, skippedFx } = fromExchange(x, audio, installedPlugins(), pitchMap)
+  const jsfx = await installReaperJsfx(x)
+  const { project, missing, skippedFx } = fromExchange(x, audio, installedPlugins(), pitchMap, jsfx)
   // 塊でしか状態を持たない VST は、塊を戻したときのつまみの値を VST から読み、画面のつまみと音をそろえる
   for (const t of project.tracks)
     for (const s of t.fx ?? []) {
@@ -98,4 +100,22 @@ export async function importDaw(files: File[], pitchMap?: ReaperPitchMap): Promi
       if (params) pkg.manifest.params.forEach((d, i) => params[i] !== undefined && (s.values[d.id] = params[i]))
     }
   return { project, name: main.name.replace(/\.[^.]+$/, ''), missing, skipped: skipped + skippedFx }
+}
+
+/** ネイティブ版: 組み込みの FX にできない JSFX を、REAPER の Effects から読んで導入する（REAPER のパス → マニフェスト）。PWA 版や、見つからないものは入れない */
+async function installReaperJsfx(x: XProject): Promise<Map<string, PluginManifest>> {
+  const out = new Map<string, PluginManifest>()
+  const paths = new Set(x.tracks.flatMap((t) => (t.fx ?? []).flatMap((fx) => (fx.kind === 'js' && !jsToBuiltin(fx) ? [fx.path] : []))))
+  for (const path of paths) {
+    const text = await readReaperJsfx(path)
+    if (text === null) continue
+    try {
+      const pkg = await jsfxPackage(text, path)
+      if (!findPlugin(pkg.manifest.id)) await installPackage(pkg)
+      out.set(path, pkg.manifest)
+    } catch (e) {
+      console.warn('Failed to import JSFX from REAPER', { path, error: e })
+    }
+  }
+  return out
 }

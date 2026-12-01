@@ -1,5 +1,5 @@
 // 中間の形（ほかの DAW から読んだもの）から Studio のプロジェクトを作る（memo/daw-exchange.md）。見つからない音声は無音の仮の音にして、missing に元のパスを残す
-import { eqFreqs, eqToSlot, findPlugin, type Clip, type EqBands, type FxPlugin, type FxSlot } from 'wevocal-lib'
+import { eqFreqs, eqToSlot, findPlugin, type Clip, type EqBands, type FxPlugin, type FxSlot, type PluginManifest } from 'wevocal-lib'
 import type { XFx } from './rppFx'
 import { jsToBuiltin, reaVstToBuiltin } from './reaperBuiltin'
 import { fillBlock, newId, newProject, newTrack, RATE_MAX, RATE_MIN, type Marker, type MidiBlock, type MidiCurve, type Project, type Source, type Block } from '../project'
@@ -91,7 +91,19 @@ function builtinSlot(r: { plugin: string; values: Record<string, number> } | nul
 /** 知っている JSFX を Studio の組み込みの FX にする。知らないものは null */
 export const jsToSlot = (fx: Extract<XFx, { kind: 'js' }>): FxSlot | null => builtinSlot(jsToBuiltin(fx), fx.on)
 
-export function fromExchange(x: XProject, audio: Map<string, Clip>, installed: readonly FxPlugin[] = [], pitchMap: ReaperPitchMap = DEFAULT_REAPER_PITCH_MAP): { project: Project; missing: number; skippedFx: number } {
+/** 導入した JSFX（REAPER の Effects から読んだもの）の項目にする。スライダーの値はそのまま（つまみの id は s と番号） */
+export function jsfxSlot(fx: Extract<XFx, { kind: 'js' }>, jsfx: ReadonlyMap<string, PluginManifest>): FxSlot | null {
+  const m = jsfx.get(fx.path)
+  if (!m) return null
+  const values: Record<string, number> = {}
+  for (const p of m.params) {
+    const v = fx.sliders[Number(p.id.slice(1)) - 1]
+    if (v !== undefined && Number.isFinite(v)) values[p.id] = v
+  }
+  return { plugin: m.id, version: m.version, on: fx.on, values }
+}
+
+export function fromExchange(x: XProject, audio: Map<string, Clip>, installed: readonly FxPlugin[] = [], pitchMap: ReaperPitchMap = DEFAULT_REAPER_PITCH_MAP, jsfx: ReadonlyMap<string, PluginManifest> = new Map()): { project: Project; missing: number; skippedFx: number } {
   let skippedFx = 0
   const p = newProject(x.bpm)
   p.tempo = { ...p.tempo, bpm: x.bpm, beatsPerBar: x.beatsPerBar }
@@ -144,7 +156,7 @@ export function fromExchange(x: XProject, audio: Map<string, Clip>, installed: r
     const slots: FxSlot[] = []
     for (const fx of t.fx ?? []) {
       // VST は導入済みのものに当て、無ければ Rea 系を組み込みの FX に（ReaComp → コンプ）
-      const s = fx.kind === 'reaeq' ? reaeqToSlot(fx) : fx.kind === 'js' ? jsToSlot(fx) : (vstToSlot(fx, installed) ?? builtinSlot(reaVstToBuiltin(fx), fx.on))
+      const s = fx.kind === 'reaeq' ? reaeqToSlot(fx) : fx.kind === 'js' ? (jsToSlot(fx) ?? jsfxSlot(fx, jsfx)) : (vstToSlot(fx, installed) ?? builtinSlot(reaVstToBuiltin(fx), fx.on))
       if (s) slots.push(s)
       else skippedFx++
     }
