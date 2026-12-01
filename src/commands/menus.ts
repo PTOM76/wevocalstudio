@@ -1,5 +1,4 @@
 // メニューバーと、右クリック（波形ブロック、MIDI ブロック、エンベロープ、何もない所）のメニューの並び
-import { isNativeApp } from 'pevenmui/web'
 import { type MenuEntry, type MenuGroup } from 'pevenmui'
 import { createElement } from 'react'
 import { ShapeIcon } from '../ShapeIcon'
@@ -107,7 +106,7 @@ export function buildMenus(env: CommandEnv, commands: Record<Action, CommandView
         { label: t('menu.shortcuts'), onClick: c.help.shortcuts },
         divider,
         // ネイティブ版は Service Worker で更新しない（新しい版のインストーラーで更新する）
-        ...(isNativeApp() ? [] : [{ label: t('menu.checkUpdate'), onClick: c.help.checkUpdate }]),
+        { label: t('menu.checkUpdate'), onClick: c.help.checkUpdate },
         { label: t('menu.licenses'), onClick: c.help.licenses },
         { label: t('menu.about'), onClick: c.help.about },
       ],
