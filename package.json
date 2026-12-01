@@ -23,7 +23,8 @@
     "tauri": "tauri",
     "release:native": "node scripts/release-native.mjs",
     "changes": "node scripts/changes.mjs",
-    "test:changes": "node --test scripts/test-changes.mjs"
+    "test:changes": "node --test scripts/test-changes.mjs",
+    "version": "node scripts/sync-version.mjs && git add src-tauri/Cargo.toml src-tauri/Cargo.lock"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",

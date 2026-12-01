@@ -153,6 +153,7 @@ src/exchange/
   fromExchange.ts  中間の形（ほかの DAW から読んだもの）から Studio のプロジェクトを作る（memo/daw-exchange.md）。見つからない音声は無音の仮の音にして、missing に元のパスを残す
   fxImport.test.ts  REAPER の FX の読み込みのテスト（書いたものを読むと戻る、ReaEQ を WevEQ に、VST を導入済みのものに当てる。値は架空のもの）
   importDaw.ts  ほかの DAW のプロジェクト（.rpp、.dawproject、それらを入れた zip）を開く（memo/daw-exchange.md）。音声は zip の中か、一緒に選んだファイルから名前で探す
+  jsfxSlot.test.ts  REAPER の JSFX を、導入した JSFX のプラグインの項目にするテスト（マニフェストとスライダーの値は架空のもの）
   reaperBuiltin.test.ts  組み込みの FX と REAPER の FX（JSFX、Rea 系の VST）の変換のテスト（値は架空のもの）
   reaperBuiltin.ts  Studio の組み込みの FX と REAPER の FX の対応（memo/daw-exchange.md）。A は REAPER 標準の JSFX（スライダーを単位のまま書く）、B は Rea 系の VST。
   reaperPitch.test.ts  REAPER のピッチの処理方式とテイクのエンベロープのテスト（値は架空のもの）
