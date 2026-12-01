@@ -194,7 +194,7 @@ fn guard_close(window: &tauri::WebviewWindow, only: bool) {
 /// アプリの配色（窓を新しく作るときにも当てる。None はシステムに従う）
 static THEME: std::sync::Mutex<Option<tauri::Theme>> = std::sync::Mutex::new(None);
 
-/// 窓の操作（画面から呼ぶ）。/app/theme?dark=1 はすべての窓のタイトルバーをアプリの配色に合わせる、/app/fullscreen は呼んだ窓（無ければメイン）の全画面を切り替える
+/// 窓の操作（画面から呼ぶ）。/app/reveal?path= はファイルの場所を開く。/app/theme?dark=1 はすべての窓のタイトルバーをアプリの配色に合わせる、/app/fullscreen は呼んだ窓（無ければメイン）の全画面を切り替える
 fn window_api(app: &tauri::AppHandle, path: &str, q: &std::collections::HashMap<String, String>) -> Option<Result<Vec<u8>, String>> {
     match path {
         "/app/theme" => {
@@ -208,6 +208,12 @@ fn window_api(app: &tauri::AppHandle, path: &str, q: &std::collections::HashMap<
                 let _ = w.set_theme(theme);
             }
             Some(Ok(Vec::new()))
+        }
+        // ファイルの場所をエクスプローラー（macOS は Finder）で開き、そのファイルを選ぶ（書き出したファイルなど）
+        "/app/reveal" => {
+            use tauri_plugin_opener::OpenerExt;
+            let path = q.get("path").cloned().unwrap_or_default();
+            Some(app.opener().reveal_item_in_dir(&path).map(|_| Vec::new()).map_err(|e| e.to_string()))
         }
         "/app/fullscreen" => {
             let w = q.get("label").and_then(|l| app.get_webview_window(l)).or_else(|| app.get_webview_window("main"));

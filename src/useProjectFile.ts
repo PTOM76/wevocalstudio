@@ -3,6 +3,7 @@ import { nativeLaunchFiles, nativePaths } from 'wevocal-lib'
 import { useEffect, useRef, useState } from 'react'
 import { startJob, useFilesPicker, useLeaveGuard, useRecentFiles } from 'pevenmui'
 import { canSaveToFolder, configureFileAccess, fileRefOf, saveToFolder, initFileAccess, overwriteTarget, pickSaveTarget, rememberLaunched, rememberNativeFile, type SavedFile } from 'pevenmui/web'
+import { nativePathOf } from 'pevenmui'
 import { AUDIO_ACCEPT, WVSP_EXT, isWvspFile, EXPORT_EXT, EXPORT_MIME, encodeWav, exportAudio, finishClip, toFrames, type Range } from 'wevocal-lib'
 import { renderMix, renderMixChunk } from './engine'
 import type { ExportSettings } from 'wevocal-lib/react'
@@ -51,6 +52,8 @@ export function useProjectFile(o: {
   /** 表示していないタブに、保存していない変更があるか（閉じる前の確認に足す） */
   anyDirty?: () => boolean
   notify: (message: string) => void
+  /** 書き出したファイルの場所（ネイティブ版。通知に「場所を開く」を付ける） */
+  onSavedPath?: (path: string) => void
   /** 開いたプロジェクトに入っていないプラグインがあったとき（id の一覧） */
   onMissingPlugins: (ids: string[]) => void
   /** ほかの DAW から開いて、見つからない音声があった */
@@ -144,6 +147,8 @@ export function useProjectFile(o: {
       const data = await exportAudio(mix, { ...c, sampleRate: c.sampleRate || mix.sampleRate, range: null }, (v) => job.update(0.8 + v * 0.2))
       controller.signal.throwIfAborted()
       await target.write(data)
+      const savedPath = nativePathOf(target.file)
+      if (savedPath) o.onSavedPath?.(savedPath)
       o.onExported()
       o.notify(t('toast.exported'))
     } catch (e) {
@@ -185,6 +190,8 @@ export function useProjectFile(o: {
       const data = await exportWvsp(o.project, o.fileName, selected, (v) => job.update(v), controller.signal)
       controller.signal.throwIfAborted()
       await target.write(data)
+      const savedPath = nativePathOf(target.file)
+      if (savedPath) o.onSavedPath?.(savedPath)
       o.onExported()
       o.notify(t('toast.exported'))
     } catch (e) {
@@ -205,6 +212,8 @@ export function useProjectFile(o: {
       const { data, note } = await write(controller.signal, (v) => job.update(v))
       controller.signal.throwIfAborted()
       await target.write(data)
+      const savedPath = nativePathOf(target.file)
+      if (savedPath) o.onSavedPath?.(savedPath)
       o.onExported()
       o.notify(note ?? t('toast.exported'))
     } catch (e) {
@@ -243,6 +252,8 @@ export function useProjectFile(o: {
       const data = await videoHost.renderVideo(clip, { ...look, container: v.container, fps: 30, kbps: 192, onProgress: (p) => job.update(p), signal: controller.signal })
       controller.signal.throwIfAborted()
       await target.write(data)
+      const savedPath = nativePathOf(target.file)
+      if (savedPath) o.onSavedPath?.(savedPath)
       o.onExported()
       o.notify(t('toast.exported'))
     } catch (e) {

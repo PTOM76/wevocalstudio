@@ -586,6 +586,7 @@
   "toast.dawSkipped": "読み込めない項目が {n} 個ありました（音声と MIDI 以外のクリップ、導入していない VST、変換できない FX など）",
   "toast.exportedSkippedFx": "書き出しました（REAPER にない組み込みの FX {n} 個は含めていません）",
   "toast.streamOverload": "「{track}」の FX が重く、再生に間に合いません（FX を含めてフリーズすると再生できます）",
+  "toast.reveal": "場所を開く",
 
   "bake.job": "確定",
 

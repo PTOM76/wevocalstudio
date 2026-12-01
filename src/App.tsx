@@ -2,7 +2,7 @@
 import { isStandalone } from 'pevenmui/web';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
-import { DockArea, NoticeMessage, editBarEnabled, useAddonInstall, ContextMenu, SliderResetContext, TempoField, FULL_HEIGHT, WindowFocusContext, WindowModeContext, autoWindowMode, useConfirm, useMobileLayout, DocumentTabs } from 'pevenmui';
+import { DockArea, NoticeMessage, revealNativePath, editBarEnabled, useAddonInstall, ContextMenu, SliderResetContext, TempoField, FULL_HEIGHT, WindowFocusContext, WindowModeContext, autoWindowMode, useConfirm, useMobileLayout, DocumentTabs } from 'pevenmui';
 import StatusBar from './StatusBar';
 import { useAddonFolder } from './useAddonFolder';
 import AppHeader from './AppHeader';
@@ -97,6 +97,9 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
   const [madeVersion, setMadeVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // 書き出したファイルの場所（ネイティブ版）と、その通知
+  const savedPath = useRef<string | null>(null);
+  const [exported, setExported] = useState<{ message: string; path: string } | null>(null);
   // 起動時の復元が終わるまでは自動保存しない（空のプロジェクトで前回の作業を上書きしないように）
   const [restored, setRestored] = useState(false);
   // ダイアログの開閉（PevenMUI の useDialogs。WeVocalSynth と同じ）。描画は AppDialogs.tsx
@@ -202,7 +205,14 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
         .then((r) => doc.apply((q) => addWvspTracks(q, file.name.replace(/\.[^.]+$/, ''), r.tracks.map((t) => ({ name: t.info.name, clip: t.edited })), cursor)))
         .catch(fail),
     fail,
-    notify: setNotice,
+    // 書き出したファイルの場所が分かれば（ネイティブ版）、通知に「場所を開く」を付ける
+    notify: (message) => {
+      const path = savedPath.current;
+      savedPath.current = null;
+      if (path) setExported({ message, path });
+      else setNotice(message);
+    },
+    onSavedPath: (path) => (savedPath.current = path),
     onMissingPlugins: (ids) => dialogs.open('missingPlugins', ids),
     onMissingAudio: () => dialogs.open('missingAudio'),
     onExported: () => dialogs.close('export'),
@@ -535,6 +545,7 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
       {addonFolderNotice}
       {p.settings.showDebug && <DebugOverlay build={BUILD} extra={() => player.current.debugLines()} />}
       <UpdatePrompt build={BUILD} devUpdates={p.settings.devUpdates} />
+      <NoticeMessage message={exported ? { severity: 'info', message: exported.message, actions: [{ label: t('toast.reveal'), onClick: () => revealNativePath(exported.path) }] } : null} onClose={() => setExported(null)} vertical={touchLike ? 'top' : 'bottom'} horizontal={touchLike ? 'center' : 'left'} />
       <NoticeMessage message={notice ? { severity: 'info', message: notice } : null} onClose={() => setNotice(null)} vertical={touchLike ? 'top' : 'bottom'} horizontal={touchLike ? 'center' : 'left'} />
     </Box>
     </DocContext.Provider>
