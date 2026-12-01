@@ -20,10 +20,14 @@ jobs:
         include:
           - os: windows-latest
             args: ''
+          # macOS は Apple Silicon と Intel を分けて同時に作る（1 つにまとめると順に 2 回ビルドして遅い）
           - os: macos-latest
-            args: --target universal-apple-darwin
+            args: --target aarch64-apple-darwin
+          - os: macos-latest
+            args: --target x86_64-apple-darwin
+          # Linux は deb と AppImage だけ
           - os: ubuntu-22.04
-            args: ''
+            args: --bundles deb,appimage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +48,11 @@ jobs:
           targets: ${{ matrix.os == 'windows-latest' && 'i686-pc-windows-msvc' || matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          # 32 ビットの VST の子のプロセス（wevocal-lib/native）のビルドも残す
+          workspaces: |
+            src-tauri
+            wevocal-lib/native
+          key: ${{ matrix.args }}
       - name: Linux packages
         if: matrix.os == 'ubuntu-22.04'
         run: |
