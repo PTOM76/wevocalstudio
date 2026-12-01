@@ -93,7 +93,10 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libgtk-3-dev
       - run: npm ci
       # リリースは作らず、1 で作った下書きに上げる
-      - uses: tauri-apps/tauri-action@v0
+      # ビルドの途中で取ってくる道具（NSIS、GStreamer の部品など）のダウンロードが一時的に壊れることがあるので、失敗したら 1 回だけやり直す
+      - id: build
+        continue-on-error: true
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -103,6 +106,19 @@ jobs:
           # 番号が渡らなくても、タグから下書きを探して上げる
           tagName: ${{ github.ref_name }}
           # 既存の下書きにタグの名前で上げるときは true が要る（tauri-action の README）
+          releaseDraft: true
+          includeUpdaterJson: true
+          args: ${{ matrix.args }}
+      - name: Retry build
+        if: steps.build.outcome == 'failure'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          releaseId: ${{ needs.release.outputs.id }}
+          tagName: ${{ github.ref_name }}
           releaseDraft: true
           includeUpdaterJson: true
           args: ${{ matrix.args }}
