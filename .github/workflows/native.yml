@@ -106,6 +106,21 @@ jobs:
           releaseDraft: true
           includeUpdaterJson: true
           args: ${{ matrix.args }}
+      # Windows のポータブル版（インストールせずに動かす exe と、32 ビットの VST を動かす子のプロセスの zip）
+      - name: Portable (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $p = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).productName
+          $exe = Get-ChildItem src-tauri/target/release -Filter *.exe | Where-Object { $_.Name -notlike 'wevocal-vst32*' } | Select-Object -First 1
+          New-Item -ItemType Directory -Force portable | Out-Null
+          Copy-Item $exe.FullName "portable/$p.exe"
+          $vst32 = 'wevocal-lib/native/target/i686-pc-windows-msvc/release/wevocal-vst32.exe'
+          if (Test-Path $vst32) { Copy-Item $vst32 portable/ }
+          $zip = "$($p -replace ' ', '_')_$($v)_x64-portable.zip"
+          Compress-Archive -Path portable/* -DestinationPath $zip -Force
+          gh release upload "${{ github.ref_name }}" $zip --repo "${{ github.repository }}" --clobber
 
   publish:
     needs: [release, build]
