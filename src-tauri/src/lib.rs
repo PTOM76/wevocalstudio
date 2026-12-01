@@ -122,6 +122,8 @@ fn attach<'a>(builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHan
     let nav = app.clone();
     let title_name = name.clone();
     builder
+        // ファイルのドロップは画面（HTML の drop）で受ける
+        .disable_drag_drop_handler()
         .on_document_title_changed(move |window, title| {
             // ページが閉じたいとき（pevenmui の WindowPortal と useLeaveGuard が印のタイトルにする）は、窓ごと閉じる
             if title == "__wevocal_close__" {
