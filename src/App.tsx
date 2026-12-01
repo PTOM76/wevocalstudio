@@ -1,5 +1,5 @@
 // 画面の組み立て。上のバー、時間軸、選んだ波形ブロックの欄、ステータスバー、ダイアログ
-import { isStandalone } from 'pevenmui/web';
+import { isNativeApp, isStandalone } from 'pevenmui/web';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { DockArea, NoticeMessage, revealNativePath, editBarEnabled, useAddonInstall, ContextMenu, SliderResetContext, TempoField, FULL_HEIGHT, WindowFocusContext, WindowModeContext, autoWindowMode, useConfirm, useMobileLayout, DocumentTabs } from 'pevenmui';
@@ -222,7 +222,8 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
   // タイトルにプロジェクトの名前を出す（WeVocalSynth と同じ。インストールした PWA とネイティブ版は窓のタイトルバーにアプリの名前があるので、名前だけ）
   useEffect(() => {
     const name = `${files.dirty ? '* ' : ''}${fileName}`
-    document.title = !fileName ? 'WeVocal Studio' : isStandalone() ? name : `${name} - WeVocal Studio`
+    // ネイティブ版は「プロジェクト名 - アプリ名」（インストールした PWA は窓がアプリ名を付けるので名前だけ）
+    document.title = !fileName ? 'WeVocal Studio' : isStandalone() && !isNativeApp() ? name : `${name} - WeVocal Studio`
   }, [fileName, files.dirty]);
   // 閉じたタブの音（ピッチを変えた音、先に計算した音）を残さない。開いているタブの分は、要るときに作り直す
   const releaseCaches = () => {
