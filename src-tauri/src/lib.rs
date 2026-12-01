@@ -26,6 +26,7 @@ pub fn run() {
         // メインの窓の大きさと位置を覚える（PWA ではブラウザーが覚えている）。サブウィンドウはページが位置を決める
         .plugin(tauri_plugin_window_state::Builder::default().with_filter(|label| label == "main").build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         // 処理（VST の計算など）は画面のスレッドを止めないよう、別のスレッドで答える
         .register_asynchronous_uri_scheme_protocol("wevocal", |_ctx, request, responder| {
@@ -214,6 +215,13 @@ fn window_api(app: &tauri::AppHandle, path: &str, q: &std::collections::HashMap<
             use tauri_plugin_opener::OpenerExt;
             let path = q.get("path").cloned().unwrap_or_default();
             Some(app.opener().reveal_item_in_dir(&path).map(|_| Vec::new()).map_err(|e| e.to_string()))
+        }
+        // OS の通知（長い処理が、窓を裏に回している間に終わったとき）
+        "/app/notify" => {
+            use tauri_plugin_notification::NotificationExt;
+            let title = q.get("title").cloned().unwrap_or_default();
+            let body = q.get("body").cloned().unwrap_or_default();
+            Some(app.notification().builder().title(title).body(body).show().map(|_| Vec::new()).map_err(|e| e.to_string()))
         }
         "/app/fullscreen" => {
             let w = q.get("label").and_then(|l| app.get_webview_window(l)).or_else(|| app.get_webview_window("main"));
