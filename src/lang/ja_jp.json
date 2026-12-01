@@ -1059,6 +1059,9 @@
   "plugins.jsfx.pick": "JSFX を選ぶ",
   "plugins.jsfx.scan": "このパソコンの JSFX を探す",
   "plugins.jsfx.scanEmpty": "JSFX が見つかりませんでした",
+  "plugins.pick": "プラグインを選ぶ",
+  "plugins.scan": "このパソコンからプラグインを探す",
+  "plugins.scanEmpty": "プラグインが見つかりませんでした",
 
   "optimize.title": "最適化して保存",
   "optimize.help": "プロジェクトを軽くして、別のファイルとして保存します。今のプロジェクトは変わりません",
