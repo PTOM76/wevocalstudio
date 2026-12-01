@@ -1027,6 +1027,7 @@
   "plugins.error.reserved": "標準のプラグインの id は使用できません",
   "plugins.error.vst": "VST を読み込めませんでした（動かせない DLL、またはエミュレーターが対応していない命令があります）",
   "plugins.error.wam": "WebAudio Modules を読み込めませんでした（WAM ではない、または共有メモリが使えない環境です）",
+  "plugins.error.jsfx": "JSFX を変換できませんでした（対応していない書き方があります）",
   "plugins.update": "更新",
   "plugins.updated": "更新しました",
   "plugins.upToDate": "最新です",
@@ -1054,6 +1055,7 @@
   "plugins.missing.notFound": "カタログにありません",
   "plugins.missing.close": "閉じる",
   "plugins.missing.local": "このパソコンから導入",
+  "plugins.jsfx.pick": "JSFX を選ぶ",
 
   "optimize.title": "最適化して保存",
   "optimize.help": "プロジェクトを軽くして、別のファイルとして保存します。今のプロジェクトは変わりません",

@@ -1027,6 +1027,7 @@
   "plugins.error.reserved": "The id of a built-in plugin cannot be used",
   "plugins.error.vst": "Could not load the VST (an unsupported DLL, or it uses instructions the emulator does not support)",
   "plugins.error.wam": "Could not load the WebAudio Module (it is not a WAM, or shared memory is unavailable)",
+  "plugins.error.jsfx": "Could not convert the JSFX (it uses unsupported syntax)",
   "plugins.update": "Update",
   "plugins.updated": "Updated",
   "plugins.upToDate": "Up to date",
@@ -1054,6 +1055,7 @@
   "plugins.missing.notFound": "Not in the catalog",
   "plugins.missing.close": "Close",
   "plugins.missing.local": "Install from this PC",
+  "plugins.jsfx.pick": "Choose JSFX",
 
   "optimize.title": "Save Optimized",
   "optimize.help": "Saves a lighter copy of the project as a separate file. The current project is not changed",
