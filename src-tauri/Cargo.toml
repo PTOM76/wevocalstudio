@@ -42,3 +42,7 @@ opt-level = 3
 webview2-com = "0.39"
 windows-core = "0.62"
 windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
+# マウスのボタンの状態を X11 に聞く（libX11 は動いているときに読み込む）
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.8"

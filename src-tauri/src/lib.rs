@@ -1,6 +1,8 @@
 // ネイティブ版の本体。今の画面（Vite のビルド）を WebView2 で開き、ネイティブの機能（VST のホストなど。wevocal-lib/native）を独自のスキーム wevocal:// で出す
 mod dsp;
 mod drop_paths;
+#[cfg(not(windows))]
+mod pointer;
 mod update;
 
 use std::sync::{Arc, OnceLock};
@@ -228,12 +230,14 @@ fn window_api(app: &tauri::AppHandle, path: &str, q: &std::collections::HashMap<
         }
         // 画面にドロップしたファイルの場所（drop_paths.rs。取ったら消える）
         "/app/dropped" => Some(Ok(serde_json::to_vec(&drop_paths::take()).unwrap_or_default())),
-        // マウスの左ボタンが押されているか（別の窓を端に寄せて離した瞬間を知る。Windows だけ。ほかの OS は null）
+        // マウスの左ボタンが押されているか（別の窓を端に寄せて離した瞬間を知る。Windows、macOS、Linux の X11。分からなければ null）
         "/app/pointer" => {
             #[cfg(windows)]
             let down = serde_json::json!(unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x01) } as u16 & 0x8000 != 0);
-            #[cfg(not(windows))]
-            let down = serde_json::Value::Null;
+            #[cfg(target_os = "macos")]
+            let down = serde_json::json!(pointer::mac_left_down());
+            #[cfg(target_os = "linux")]
+            let down = pointer::x11_left_down().map_or(serde_json::Value::Null, |d| serde_json::json!(d));
             Some(Ok(down.to_string().into_bytes()))
         }
         "/app/fullscreen" => {
