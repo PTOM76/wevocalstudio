@@ -3,9 +3,9 @@ name = "wevocalstudio-dsp"
 version = "0.1.0"
 edition = "2021"
 
-# 処理は wevocal-lib（WeVocalSynth と同じもの）。隣の WeVocalSynth の中のものを使う
+# 処理は wevocal-lib（WeVocalSynth と同じもの。このリポジトリのサブモジュール）
 [dependencies]
-wevocal-lib = { path = "../../wevocalsynth/wevocal-lib" }
+wevocal-lib = { path = "../wevocal-lib" }
 
 [lib]
 crate-type = ["cdylib", "rlib"]
