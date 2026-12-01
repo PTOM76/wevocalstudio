@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { useColorScheme } from '@mui/material'
 import '@fontsource/roboto/400.css'
 import '@fontsource/roboto/500.css'
-import { AddonsContext, PevenProvider, WindowLimitScreen, preventPageZoom, setUiScale } from 'pevenmui'
+import { AddonsContext, PevenProvider, setupNativeWindow, WindowLimitScreen, preventPageZoom, setUiScale } from 'pevenmui'
 import { loadInstalledPlugins, setPluginStore } from 'wevocal-lib'
 import { acquireSlot, configureWindowSlots, createPackageStore, packageFolderOf } from 'pevenmui/web'
 import AppDock from './AppDock'
@@ -15,6 +15,8 @@ import { i18n, t } from './i18n'
 import { loadSettings, useSettings, type Settings } from './settings/settings'
 
 // ネイティブ版（Tauri）は、WebView2 の既定の右クリックのメニュー（戻る、再読み込み、検証）を出さない。文字の入力欄ではコピーや貼り付けのために残す
+// ネイティブ版の窓（タイトルバーの配色、F11 の全画面）
+setupNativeWindow()
 if ('__TAURI_INTERNALS__' in window) {
   window.addEventListener('contextmenu', (e) => {
     const el = e.target as HTMLElement | null

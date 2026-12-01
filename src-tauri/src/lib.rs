@@ -83,7 +83,8 @@ pub fn run() {
             // ピッチの処理などをネイティブで（Worker が wasm の代わりに呼ぶ）
             // アプリの更新（/app/update）と、ピッチの処理など（/dsp）
             let updater = app.handle().clone();
-            host.set_extra(Arc::new(move |m, p, q, b| update::handle(&updater, p).or_else(|| dsp::handle(m, p, q, b))));
+            let windows = app.handle().clone();
+            host.set_extra(Arc::new(move |m, p, q, b| update::handle(&updater, p).or_else(|| window_api(&windows, p, q)).or_else(|| dsp::handle(m, p, q, b))));
             let _ = HOST.set(host);
             Ok(())
         })
@@ -159,6 +160,7 @@ fn attach<'a>(builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHan
             }
             match b.build() {
                 Ok(window) => {
+                    let _ = window.set_theme(*THEME.lock().unwrap());
                     if !sub {
                         guard_close(&window, true);
                     }
@@ -185,4 +187,34 @@ fn guard_close(window: &tauri::WebviewWindow, only: bool) {
             let _ = w.eval(if only { "window.__wevocalRequestClose ? window.__wevocalRequestClose(true) : (document.title = '__wevocal_close__')" } else { "(window.__wevocalRequestClose || (() => fetch('http://wevocal.localhost/app/close', { method: 'POST' })))()" });
         }
     });
+}
+
+/// アプリの配色（窓を新しく作るときにも当てる。None はシステムに従う）
+static THEME: std::sync::Mutex<Option<tauri::Theme>> = std::sync::Mutex::new(None);
+
+/// 窓の操作（画面から呼ぶ）。/app/theme?dark=1 はすべての窓のタイトルバーをアプリの配色に合わせる、/app/fullscreen は呼んだ窓（無ければメイン）の全画面を切り替える
+fn window_api(app: &tauri::AppHandle, path: &str, q: &std::collections::HashMap<String, String>) -> Option<Result<Vec<u8>, String>> {
+    match path {
+        "/app/theme" => {
+            let theme = match q.get("dark").map(String::as_str) {
+                Some("1") => Some(tauri::Theme::Dark),
+                Some("0") => Some(tauri::Theme::Light),
+                _ => None,
+            };
+            *THEME.lock().unwrap() = theme;
+            for w in app.webview_windows().values() {
+                let _ = w.set_theme(theme);
+            }
+            Some(Ok(Vec::new()))
+        }
+        "/app/fullscreen" => {
+            let w = q.get("label").and_then(|l| app.get_webview_window(l)).or_else(|| app.get_webview_window("main"));
+            if let Some(w) = w {
+                let on = w.is_fullscreen().unwrap_or(false);
+                let _ = w.set_fullscreen(!on);
+            }
+            Some(Ok(Vec::new()))
+        }
+        _ => None,
+    }
 }
