@@ -34,7 +34,7 @@ jobs:
           if ! gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
             gh release create "$tag" --repo "$repo" --verify-tag --draft --title "$RELEASE_NAME" --notes ""
           fi
-          echo "id=$(gh api "repos/$repo/releases" --jq ".[] | select(.tag_name == \"$tag\") | .id" | head -n1)" >> "$GITHUB_OUTPUT"
+          id=$(gh release view "$tag" --repo "$repo" --json databaseId --jq .databaseId)
 
   build:
     needs: release
@@ -45,14 +45,18 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            name: windows
             args: ''
           # macOS は Apple Silicon と Intel を分けて同時に作る（1 つにまとめると順に 2 回ビルドして遅い）
           - os: macos-latest
+            name: mac-arm
             args: --target aarch64-apple-darwin
           - os: macos-latest
+            name: mac-intel
             args: --target x86_64-apple-darwin
           # Linux は deb と AppImage だけ
           - os: ubuntu-22.04
+            name: linux
             args: --bundles deb,appimage
     runs-on: ${{ matrix.os }}
     steps:
@@ -78,7 +82,7 @@ jobs:
           workspaces: |
             src-tauri
             wevocal-lib/native
-          key: ${{ matrix.args }}
+          key: ${{ matrix.name }}
       - name: Linux packages
         if: matrix.os == 'ubuntu-22.04'
         run: |
@@ -93,6 +97,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.release.outputs.id }}
+          # 番号が渡らなくても、タグから下書きを探して上げる
+          tagName: ${{ github.ref_name }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
@@ -102,4 +108,4 @@ jobs:
     permissions:
       contents: write
     steps:
-      - run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false --latest
+      # 下書きにファイルが無ければ公開しない（空のリリースを出さない）
