@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   build:
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +67,8 @@ jobs:
 
   publish:
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false --latest
