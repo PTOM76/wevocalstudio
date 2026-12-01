@@ -1221,5 +1221,24 @@
   "dawExport.changedHelp": "ピッチなどを変えたブロックだけ、音を描画したファイルにする。音は同じになるが、そのブロックは相手の DAW でピッチを変え直せない",
   "dawExport.allHelp": "すべてのブロックを、音を描画したファイルにする。音は同じになるが、ファイルが多く大きくなる",
   "dawExport.run": "書き出す",
-  "dawExport.fxHelpDawproject": "VST（VST2、VST3）を状態ごと書く。組み込みの FX は書かない"
+  "dawExport.fxHelpDawproject": "VST（VST2、VST3）を状態ごと書く。組み込みの FX は書かない",
+
+  "native.error.noRecord": "この環境では録音できません",
+  "native.settings.languageAuto": "自動（システムの言語）",
+  "native.settings.themeSystem": "既定（システムに合わせる）",
+  "native.settings.autoRestoreHelp": "音声はこのパソコン内にだけ保存され、外部には送信されません",
+  "native.settings.groupData": "アプリ内のデータ",
+  "native.settings.outputUnsupported": "この環境では選択できません",
+  "native.settings.addonFolderHelp": "モデルなどの追加機能を、アプリのデータ領域ではなく、指定したフォルダーに保存します。設定と自動保存した作業も写すので、アプリを削除しても戻せます。導入済みの追加機能も、このフォルダーへ移動できます",
+  "native.data.browser": "アプリ内のデータ",
+  "native.data.folderDataHelp": "指定したフォルダーに写した設定と自動保存した作業（{size}）。アプリを削除したあとも、ここから戻せます",
+  "native.data.usageUnknown": "使用量: 確認できません",
+  "native.data.persistOn": "申請済みです（自動削除の対象外です）",
+  "native.data.persistHelp": "容量が不足したときに、自動保存データなどが自動削除されないよう申請します",
+  "native.data.persistDenied": "拒否されました",
+  "native.data.folderRestoreConfirm": "指定したフォルダーの設定と作業データをアプリに戻して、再読み込みします。今の設定と自動保存した作業は置き換わります。よろしいですか？",
+  "native.export.unsupported": "この環境は{formats}の書き出しに対応していません",
+  "native.video.unsupported": "この環境は動画の書き出しに対応していません",
+  "native.extract.noAdapter": "WebGPUを使用できません（アプリを終了して開き直すと直ることがあります）",
+  "native.plugins.warning.folderOnly": "プラグインは指定フォルダーに保存しましたが、アプリ内のキャッシュには保存できませんでした。フォルダーへのアクセスを許可したままご利用ください。"
 }

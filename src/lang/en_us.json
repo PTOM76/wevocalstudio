@@ -1221,5 +1221,24 @@
   "dawExport.changedHelp": "Only blocks with pitch or other changes are rendered to new audio files. The sound matches, but those blocks cannot be re-pitched in the other DAW",
   "dawExport.allHelp": "All blocks are rendered to new audio files. The sound matches, but there are more and larger files",
   "dawExport.run": "Export",
-  "dawExport.fxHelpDawproject": "VST plugins (VST2 and VST3) are written with their state. Built-in effects are not written"
+  "dawExport.fxHelpDawproject": "VST plugins (VST2 and VST3) are written with their state. Built-in effects are not written",
+
+  "native.error.noRecord": "Recording is not available in this environment",
+  "native.settings.languageAuto": "Auto (system language)",
+  "native.settings.themeSystem": "Default (follow the system)",
+  "native.settings.autoRestoreHelp": "Audio is stored only on this computer and is never sent anywhere",
+  "native.settings.groupData": "App data",
+  "native.settings.outputUnsupported": "Not available in this environment",
+  "native.settings.addonFolderHelp": "Saves add-ons such as models to a specified folder instead of the app's storage. Settings and autosaved work are also copied there, so you can restore them even after uninstalling the app. Installed add-ons can also be moved to this folder",
+  "native.data.browser": "App data",
+  "native.data.folderDataHelp": "Settings and autosaved work copied to the specified folder ({size}). You can restore them from here even after uninstalling the app",
+  "native.data.usageUnknown": "Usage: unavailable",
+  "native.data.persistOn": "Granted (will not be deleted automatically)",
+  "native.data.persistHelp": "Asks that autosaved data and other data not be deleted automatically when storage runs low",
+  "native.data.persistDenied": "Denied",
+  "native.data.folderRestoreConfirm": "Restore the settings and work data from the specified folder into the app and reload? Your current settings and autosaved work will be replaced.",
+  "native.export.unsupported": "This environment cannot export {formats}",
+  "native.video.unsupported": "This environment cannot export video",
+  "native.extract.noAdapter": "WebGPU is not available (quitting and reopening the app may fix this)",
+  "native.plugins.warning.folderOnly": "The plugin was saved to the specified folder, but could not be saved to the app's cache. Keep access to the folder allowed."
 }
