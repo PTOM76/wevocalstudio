@@ -40,12 +40,20 @@ pub fn run() {
                     }
                     let label = format!("sub-{}", count.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
                     let name = sub_name.clone();
-                    let built = tauri::WebviewWindowBuilder::new(&opener, label, tauri::WebviewUrl::External(url))
+                    let mut builder = tauri::WebviewWindowBuilder::new(&opener, label, tauri::WebviewUrl::External(url))
                         .window_features(features)
                         .on_document_title_changed(move |window, title| {
                             let _ = window.set_title(&window_title(&title, &name));
-                        })
-                        .build();
+                        });
+                    // 持ち主をメインのウィンドウにする（タスクバーに別のアプリのように並ばず、メインの手前に出る）
+                    if let Some(main) = opener.get_webview_window("main") {
+                        if let Ok(b) = builder.parent(&main) {
+                            builder = b;
+                        } else {
+                            return tauri::webview::NewWindowResponse::Deny;
+                        }
+                    }
+                    let built = builder.build();
                     match built {
                         Ok(window) => tauri::webview::NewWindowResponse::Create { window },
                         Err(_) => tauri::webview::NewWindowResponse::Deny,
