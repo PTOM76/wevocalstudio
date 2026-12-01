@@ -13,6 +13,8 @@ export class NativeDsp {
   reset() {
     this.top = 16
     this.sizes.clear()
+    // 長い音の処理で広げたメモリは、次の頼みごとの前に小さく戻す（持ち続けない）
+    if (this.memory.buffer.byteLength > 16 << 20) this.memory = { buffer: new ArrayBuffer(1 << 20) }
   }
 
   alloc_f32(len: number): number {

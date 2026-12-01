@@ -363,6 +363,11 @@ export class Player {
   /** 先に作った音の置き場 */
   private readonly chunks = new ChunkCache()
   /** 置き場の上限（MB。設定。0 で取っておかない） */
+  /** 先に計算した音を捨てる（プロジェクトのタブを閉じたときなど） */
+  releaseCaches() {
+    this.chunks.clear()
+  }
+
   set chunkCacheMb(mb: number) {
     this.chunks.limit = mb * 1024 * 1024
     this.chunks.trim()

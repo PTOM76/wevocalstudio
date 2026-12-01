@@ -51,6 +51,7 @@ import { useRecorder } from './useRecorder';
 import { useAutosave } from './useAutosave';
 import { useScreensetMenu } from './useScreensetMenu';
 import { usePlayerSync } from './usePlayerSync';
+import { releasePitchCache } from './dsp/pitch';
 
 /** 今動いている版 */
 const BUILD = `${__APP_VERSION__} (${__APP_COMMIT__})`;
@@ -210,11 +211,20 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
   const tabs = useProjectTabs({ store: doc.store, files, name: fileName, setName: setFileName, cursor, setCursor, view, setView, stop, dirty: files.dirty });
   // タイトルにプロジェクトの名前を出す（WeVocalSynth と同じ。インストールした PWA とネイティブ版は窓のタイトルバーにアプリの名前があるので、名前だけ）
   useEffect(() => {
-    const name = ``
-    document.title = isStandalone() ? name : ` - WeVocal Studio`
+    const name = `${files.dirty ? '* ' : ''}${fileName}`
+    document.title = !fileName ? 'WeVocal Studio' : isStandalone() ? name : `${name} - WeVocal Studio`
   }, [fileName, files.dirty]);
+  // 閉じたタブの音（ピッチを変えた音、先に計算した音）を残さない。開いているタブの分は、要るときに作り直す
+  const releaseCaches = () => {
+    releasePitchCache();
+    player.current.releaseCaches();
+  };
   const closeTab = (id: string) =>
-    void (tabs.dirtyOf(id) ? confirm({ message: t('confirm.discard'), okLabel: t('confirm.discardOk'), danger: true }) : Promise.resolve(true)).then((ok) => ok && tabs.close(id, () => newProject(p.settings.defaultBpm)));
+    void (tabs.dirtyOf(id) ? confirm({ message: t('confirm.discard'), okLabel: t('confirm.discardOk'), danger: true }) : Promise.resolve(true)).then((ok) => {
+      if (!ok) return;
+      tabs.close(id, () => newProject(p.settings.defaultBpm));
+      releaseCaches();
+    });
   const midiFiles = useMidiFiles({ project, fileName, t, notify: setNotice, fail, onPending: (m) => dialogs.open('midiImport', m) });
   const { menus, blockMenu, emptyMenu, envelopeMenu, commands } = useActions({
     envKind,
@@ -238,7 +248,12 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
     moveCursor,
     gridStep: () => snapGrid(p.settings.grid, project.tempo, view.pps, p.settings.gridDivision, project.markers, cursor).step,
     // 何もしていないタブは置き換え、使っているタブは残して、新しいタブにする
-    newProject: () => (isBlank(project, files.dirty) ? tabs.replaceActive(newProject(p.settings.defaultBpm), 'untitled', null, 'history.new') : tabs.add(newProject(p.settings.defaultBpm), 'untitled')),
+    newProject: () => {
+      if (isBlank(project, files.dirty)) {
+        tabs.replaceActive(newProject(p.settings.defaultBpm), 'untitled', null, 'history.new');
+        releaseCaches();
+      } else tabs.add(newProject(p.settings.defaultBpm), 'untitled');
+    },
     fit: (from, to) => {
       // 両端に少し余白を残す
       const len = Math.max(0.1, to - from);

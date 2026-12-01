@@ -98,6 +98,12 @@ function forget(key: string) {
   madeBytes -= bytesOf(m)
 }
 
+/** 作ったピッチの音を全部捨てる（プロジェクトのタブを閉じたときなど。必要になれば作り直す） */
+export function releasePitchCache() {
+  made.clear()
+  madeBytes = 0
+}
+
 /** カーブの中身を短い文字にする（キャッシュのキー） */
 function curveKey(b: Block) {
   // ピッチのエンベロープも、音を作り直す条件に入れる
