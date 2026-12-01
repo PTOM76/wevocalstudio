@@ -1,6 +1,6 @@
 // アプリ全体のダイアログ（ショートカット、履歴、書き出し、設定、ライセンス、バージョン情報。WeVocalSynth の AppDialogs と同じ役目）
 import { projectBeatMap } from './beats'
-import { useMemo, useRef, type ComponentProps } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import KanaCutDialog from 'wevocalanalyzer/KanaCutDialog'
 import { placeMorae } from './sampler'
 import { segmentOf } from './useExtract'
@@ -94,9 +94,18 @@ export default function AppDialogs(p: {
   const propertyTracks = project.tracks.filter((track) => propertyTrackIds.includes(track.id))
   const marker = project.markers.find((m) => m.id === dialogs.arg<string>('marker')) ?? null
   const tempoMarker = project.markers.find((m) => m.id === dialogs.arg<string>('markerTempo')) ?? null
-  const fxId = dialogs.arg<string>('fx')
-  const fxTrack = project.tracks.find((tr) => tr.id === fxId)
-  const fxTarget = fxId === 'master' ? { id: 'master', name: t('track.master'), slots: project.master.fx ?? [] } : fxTrack && { id: fxTrack.id, name: fxTrack.name, slots: fxTrack.fx ?? [] }
+  // 開いている FX の列（トラックの id か 'master'）。dialogs.open('fx', id) で足し、トラックごとに別の窓で開く（同時にいくつでも）
+  const [fxIds, setFxIds] = useState<string[]>([])
+  const fxArg = dialogs.arg<string>('fx')
+  useEffect(() => {
+    if (!fxArg) return
+    setFxIds((list) => (list.includes(fxArg) ? list : [...list, fxArg]))
+    dialogs.close('fx')
+  }, [fxArg])
+  const fxTargetOf = (id: string) => {
+    const track = project.tracks.find((tr) => tr.id === id)
+    return id === 'master' ? { id: 'master', name: t('track.master'), slots: project.master.fx ?? [], track: undefined } : track && { id: track.id, name: track.name, slots: track.fx ?? [], track }
+  }
   const lang = i18n.useLang()
   const sourceInput = useRef<HTMLInputElement>(null)
   // 一音ずつ切り出す波形ブロックと、その音（元の音の、波形ブロックが使っている範囲）
@@ -327,15 +336,22 @@ export default function AppDialogs(p: {
           }}
         />
       )}
-      {fxTarget && (
+      {fxIds.map((id) => {
+        const fxTarget = fxTargetOf(id)
+        // 消したトラックの FX の列は出さない
+        if (!fxTarget) return null
+        const fxTrack = fxTarget.track
+        return (
         // FX の列（wevocal-lib の FxChainDialog。WeVocalSynth と同じ。元の音は書き換えない）
         <FxChainDialog
+          key={id}
+          windowName={`fx-${id}`}
           t={t}
           lang={lang}
           open
           name={fxTarget.name}
           slots={fxTarget.slots}
-          locked={fxTrack && fxTarget.id !== 'master' ? frozenFxCount(fxTrack) : 0}
+          locked={fxTrack ? frozenFxCount(fxTrack) : 0}
           lockedLabel={t('fx.frozen')}
           dev={p.settings.showDevPlugins}
           onChange={(fx, merge) => (fxTarget.id === 'master' ? doc.updateMaster({ fx }, merge && `master:${merge}`) : doc.updateTrack(fxTarget.id, { fx }, merge && `${fxTarget.id}:${merge}`))}
@@ -354,10 +370,11 @@ export default function AppDialogs(p: {
           onUserPresetsChange={(plugin, list) => p.onSettingsChange({ fxPresets: { ...p.settings.fxPresets, [plugin]: list } })}
           onClose={() => {
             doc.endMerge()
-            dialogs.close('fx')
+            setFxIds((list) => list.filter((x) => x !== id))
           }}
         />
-      )}
+        )
+      })}
       {/* 音を 0 から作り、編集カーソルの位置に新しいトラックとして置く（wevocal-lib。WeVocalSynth と同じ） */}
       <SynthDialog
         t={t}
