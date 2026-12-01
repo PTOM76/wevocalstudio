@@ -5165,8 +5165,10 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "webview2-com",
  "wevocal-native",
  "wevocalstudio-dsp",
+ "windows-core",
 ]
 
 [[package]]

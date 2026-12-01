@@ -1,5 +1,6 @@
 // ネイティブ版の本体。今の画面（Vite のビルド）を WebView2 で開き、ネイティブの機能（VST のホストなど。wevocal-lib/native）を独自のスキーム wevocal:// で出す
 mod dsp;
+mod drop_paths;
 mod update;
 
 use std::sync::{Arc, OnceLock};
@@ -44,6 +45,8 @@ pub fn run() {
             // 閉じるボタン: ページに保存していない変更の確認を頼む（WebView2 は窓を閉じるときに beforeunload の確認を出さない）
             if let Some(main) = app.get_webview_window("main") {
                 guard_close(&main, false);
+                // ドロップしたファイルの場所を WebView2 から受け取る（Windows）
+                drop_paths::hook(&main);
             }
             let cache = app.path().app_cache_dir()?.join("vst");
             let host = Arc::new(Host::new(cache));
@@ -223,6 +226,8 @@ fn window_api(app: &tauri::AppHandle, path: &str, q: &std::collections::HashMap<
             let body = q.get("body").cloned().unwrap_or_default();
             Some(app.notification().builder().title(title).body(body).show().map(|_| Vec::new()).map_err(|e| e.to_string()))
         }
+        // 画面にドロップしたファイルの場所（drop_paths.rs。取ったら消える）
+        "/app/dropped" => Some(Ok(serde_json::to_vec(&drop_paths::take()).unwrap_or_default())),
         "/app/fullscreen" => {
             let w = q.get("label").and_then(|l| app.get_webview_window(l)).or_else(|| app.get_webview_window("main"));
             if let Some(w) = w {

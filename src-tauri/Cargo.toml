@@ -36,3 +36,8 @@ opt-level = 3
 
 [profile.dev.package.wevocal-lib]
 opt-level = 3
+
+# ドロップしたファイルの場所を WebView2 から受け取る（Windows）
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
