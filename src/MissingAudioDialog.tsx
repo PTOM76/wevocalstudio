@@ -3,7 +3,7 @@ import { Box, Button, DialogActions, DialogContent, LinearProgress, Typography }
 import { useEffect, useRef, useState } from 'react'
 import { WindowDialog, pevenFont } from 'pevenmui'
 import { pickFolderFiles } from 'pevenmui/web'
-import { AUDIO_ACCEPT, decodeFile, isNative, readNativeAudio, type Clip } from 'wevocal-lib'
+import { AUDIO_ACCEPT, decodeFile, findNativeFiles, isNative, pickNativeFolder, readNativeAudio, type Clip } from 'wevocal-lib'
 import { matchAudio } from './exchange/fromExchange'
 import { useT } from './i18n'
 import type { Project } from './project'
@@ -64,6 +64,26 @@ export default function MissingAudioDialog(p: { open: boolean; project: Project;
     setBusy('folder')
     setProgress({ done: 0, total: 0, name: '' })
     try {
+      // ネイティブ版は、OS のフォルダーの画面で選び、ネイティブ側で名前で探して元の場所から読む（ブラウザのフォルダーの許可を求めない）
+      if (isNative()) {
+        const dir = await pickNativeFolder()
+        if (!dir) return
+        const nameOf = (path: string) => path.split(/[\\/]/).pop() ?? path
+        const where = await findNativeFiles(dir, [...new Set(missing.map((s) => nameOf(s.missing!)))])
+        const hits = missing.filter((s) => where[nameOf(s.missing!).toLowerCase()])
+        const list: AudioAssignment[] = []
+        for (const s of hits) {
+          const name = nameOf(s.missing!)
+          setProgress({ done: list.length, total: hits.length, name })
+          const buf = await readNativeAudio(where[name.toLowerCase()])
+          if (buf) list.push({ source: s.id, clip: await decodeFile(new File([buf], name)), name })
+        }
+        setProgress({ done: list.length, total: hits.length, name: '' })
+        await new Promise((r) => setTimeout(r, 30))
+        if (list.length) p.onAssign(list)
+        p.onNotify(t('missingAudio.found', { n: list.length, total: missing.length }))
+        return
+      }
       // 押した窓で開く（ダイアログを別の窓に出しているとき、元の窓ではクリックとみなされず開けない）
       const files = await pickFolderFiles(isAudioName, win)
       if (!files) return
