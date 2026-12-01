@@ -20,6 +20,9 @@ log = "0.4"
 tauri = { version = "2.13.0", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-updater = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-single-instance = "2"
 wevocal-native = { path = "../wevocal-lib/native", features = ["onnx"] }
 wevocalstudio-dsp = { path = "../dsp" }
 

@@ -11,6 +11,21 @@ static HOST: OnceLock<Arc<Host>> = OnceLock::new();
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // 2 つ目の起動は、最初のアプリに渡す（ファイルが付いていれば、既存の窓で開く。PWA の launch_handler の focus-existing と同じ）
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let files: Vec<String> = argv.into_iter().skip(1).filter(|a| !a.starts_with('-')).collect();
+            if let Some(host) = HOST.get() {
+                host.set_launch(files);
+            }
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+                let _ = w.eval("window.__wevocalLaunch && window.__wevocalLaunch()");
+            }
+        }))
+        // 窓の大きさと位置を覚える（PWA ではブラウザーが覚えている）
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         // 処理（VST の計算など）は画面のスレッドを止めないよう、別のスレッドで答える
         .register_asynchronous_uri_scheme_protocol("wevocal", |_ctx, request, responder| {
@@ -26,6 +41,8 @@ pub fn run() {
             let config = app.config().app.windows[0].clone();
             let app_name = config.title.clone();
             let opener = app.handle().clone();
+            let links = app.handle().clone();
+            let nav = app.handle().clone();
             let count = std::sync::atomic::AtomicUsize::new(0);
             let main_name = app_name.clone();
             let sub_name = app_name.clone();
@@ -34,8 +51,20 @@ pub fn run() {
                 .on_document_title_changed(move |window, title| {
                     let _ = window.set_title(&window_title(&title, &main_name));
                 })
+                // アプリの外のページへは移らず、既定のブラウザーで開く（リンクを押したとき）
+                .on_navigation(move |url| {
+                    if is_app_url(url) {
+                        return true;
+                    }
+                    open_external(&nav, url);
+                    false
+                })
                 .on_new_window(move |url, features| {
                     if url.as_str() != "about:blank" {
+                        // 外のページ（ユーザーガイドなど）は既定のブラウザーで開く
+                        if !is_app_url(&url) {
+                            open_external(&links, &url);
+                        }
                         return tauri::webview::NewWindowResponse::Deny;
                     }
                     let label = format!("sub-{}", count.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
@@ -123,5 +152,18 @@ fn window_title(title: &str, app_name: &str) -> String {
         app_name.to_string()
     } else {
         title.to_string()
+    }
+}
+
+/// アプリの中のページか（配布用は tauri.localhost、開発中は localhost の開発サーバー、空のページ、blob、data）
+fn is_app_url(url: &tauri::Url) -> bool {
+    matches!(url.scheme(), "about" | "blob" | "data" | "tauri") || url.host_str().is_some_and(|h| h == "localhost" || h.ends_with(".localhost") || h == "127.0.0.1")
+}
+
+/// 外のページを既定のブラウザーで開く（http と https、mailto だけ）
+fn open_external(app: &tauri::AppHandle, url: &tauri::Url) {
+    use tauri_plugin_opener::OpenerExt;
+    if matches!(url.scheme(), "http" | "https" | "mailto") {
+        let _ = app.opener().open_url(url.as_str(), None::<&str>);
     }
 }

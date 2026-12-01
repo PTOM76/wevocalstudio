@@ -289,7 +289,10 @@ export function useProjectFile(o: {
       })
     })
     // ネイティブ版は、関連付けたファイルから起動したとき、そのファイルをネイティブ側から受け取る
-    void nativeLaunchFiles().then((files) => files.length && openRef.current(files))
+    const launch = () => void nativeLaunchFiles().then((files) => files.length && openRef.current(files))
+    launch()
+    // 起動しているときに、もう一度ファイルから起動されたとき（ネイティブ側が呼ぶ）
+    ;(window as Window & { __wevocalLaunch?: () => void }).__wevocalLaunch = launch
   }, [])
 
   return {

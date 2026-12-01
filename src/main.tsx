@@ -20,6 +20,14 @@ if ('__TAURI_INTERNALS__' in window) {
     const el = e.target as HTMLElement | null
     if (!el?.closest('input, textarea, [contenteditable="true"]')) e.preventDefault()
   })
+  // 再読み込み（F5、Ctrl+R）で作業中の状態が消えないよう止める
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) e.preventDefault()
+    },
+    true,
+  )
 }
 
 preventPageZoom()
