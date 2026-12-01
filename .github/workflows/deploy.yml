@@ -15,7 +15,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 前の push からの変更が PWA 版に関係するか（ネイティブ版だけの変更なら、公開しない。scripts/changes.mjs）
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      pwa: ${{ steps.c.outputs.pwa }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: c
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" != push ] || [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            echo pwa=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule sync --recursive
+          git submodule update --init --recursive
+          node scripts/changes.mjs "$BEFORE" "${{ github.sha }}" || echo pwa=true >> "$GITHUB_OUTPUT"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.pwa == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

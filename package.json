@@ -21,7 +21,8 @@
     "docs:shots": "node scripts/screenshots/run.mjs",
     "test": "vitest run",
     "tauri": "tauri",
-    "release:native": "node scripts/release-native.mjs"
+    "release:native": "node scripts/release-native.mjs",
+    "changes": "node scripts/changes.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
