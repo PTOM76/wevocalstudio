@@ -17,14 +17,14 @@ pub fn run() {
             if let Some(host) = HOST.get() {
                 host.set_launch(files);
             }
-            if let Some(w) = app.get_webview_window("main") {
+            if let Some(w) = app.get_webview_window("main").or_else(|| app.webview_windows().into_values().find(|w| w.label().starts_with("app-"))) {
                 let _ = w.unminimize();
                 let _ = w.set_focus();
                 let _ = w.eval("window.__wevocalLaunch && window.__wevocalLaunch()");
             }
         }))
-        // 窓の大きさと位置を覚える（PWA ではブラウザーが覚えている）
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // メインの窓の大きさと位置を覚える（PWA ではブラウザーが覚えている）。サブウィンドウはページが位置を決める
+        .plugin(tauri_plugin_window_state::Builder::default().with_filter(|label| label == "main").build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         // 処理（VST の計算など）は画面のスレッドを止めないよう、別のスレッドで答える
@@ -36,80 +36,13 @@ pub fn run() {
             if cfg!(debug_assertions) {
                 app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
             }
-            // メインのウィンドウ（設定の 1 つ目）。サブウィンドウ（WindowPortal が開く空のページ）だけを許し、ほかのページは開かせない。
-            // サブウィンドウは URL 欄の無い Tauri のウィンドウで開き、ページのタイトルを窓のタイトルにする
+            // メインのウィンドウ（設定の 1 つ目）。窓の決まりごとは attach（サブウィンドウ、新しいウィンドウ、外のリンク、タイトル）
             let config = app.config().app.windows[0].clone();
-            let app_name = config.title.clone();
-            let opener = app.handle().clone();
-            let links = app.handle().clone();
-            let nav = app.handle().clone();
-            let count = std::sync::atomic::AtomicUsize::new(0);
-            let main_name = app_name.clone();
-            let sub_name = app_name.clone();
-            tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
-                // ページのタイトル（プロジェクトの名前）を窓のタイトルにする（インストールした PWA と同じ）
-                .on_document_title_changed(move |window, title| {
-                    let _ = window.set_title(&window_title(&title, &main_name));
-                })
-                // アプリの外のページへは移らず、既定のブラウザーで開く（リンクを押したとき）
-                .on_navigation(move |url| {
-                    if is_app_url(url) {
-                        return true;
-                    }
-                    open_external(&nav, url);
-                    false
-                })
-                .on_new_window(move |url, features| {
-                    if url.as_str() != "about:blank" {
-                        // 外のページ（ユーザーガイドなど）は既定のブラウザーで開く
-                        if !is_app_url(&url) {
-                            open_external(&links, &url);
-                        }
-                        return tauri::webview::NewWindowResponse::Deny;
-                    }
-                    let label = format!("sub-{}", count.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-                    let name = sub_name.clone();
-                    let mut builder = tauri::WebviewWindowBuilder::new(&opener, label, tauri::WebviewUrl::External(url))
-                        .window_features(features)
-                        .on_document_title_changed(move |window, title| {
-                            // ページが閉じたいとき（pevenmui の WindowPortal が印のタイトルにする）は、窓ごと閉じる
-                            if title == "__wevocal_close__" {
-                                let _ = window.destroy();
-                                return;
-                            }
-                            let _ = window.set_title(&window_title(&title, &name));
-                        });
-                    // 持ち主をメインのウィンドウにする（タスクバーに別のアプリのように並ばず、メインの手前に出る）
-                    if let Some(main) = opener.get_webview_window("main") {
-                        if let Ok(b) = builder.parent(&main) {
-                            builder = b;
-                        } else {
-                            return tauri::webview::NewWindowResponse::Deny;
-                        }
-                    }
-                    let built = builder.build();
-                    match built {
-                        Ok(window) => tauri::webview::NewWindowResponse::Create { window },
-                        Err(_) => tauri::webview::NewWindowResponse::Deny,
-                    }
-                })
-                .build()?;
-            // 閉じるボタン: ページに保存していない変更の確認を頼む（WebView2 は窓を閉じるときに beforeunload の確認を出さない）。
-            // ページが答えないときに閉じられなくならないよう、3 秒以内にもう一度押したら確認せずに閉じる
+            let name = config.title.clone();
+            attach(tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?, app.handle().clone(), name).build()?;
+            // 閉じるボタン: ページに保存していない変更の確認を頼む（WebView2 は窓を閉じるときに beforeunload の確認を出さない）
             if let Some(main) = app.get_webview_window("main") {
-                let w = main.clone();
-                let last = std::sync::Mutex::new(None::<std::time::Instant>);
-                main.on_window_event(move |e| {
-                    if let tauri::WindowEvent::CloseRequested { api, .. } = e {
-                        let mut l = last.lock().unwrap();
-                        if l.is_some_and(|t| t.elapsed().as_secs() < 3) {
-                            return;
-                        }
-                        *l = Some(std::time::Instant::now());
-                        api.prevent_close();
-                        let _ = w.eval("(window.__wevocalRequestClose || (() => fetch('http://wevocal.localhost/app/close', { method: 'POST' })))()");
-                    }
-                });
+                guard_close(&main, false);
             }
             let cache = app.path().app_cache_dir()?.join("vst");
             let host = Arc::new(Host::new(cache));
@@ -134,7 +67,16 @@ pub fn run() {
             host.set_launch(std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect());
             // ページが閉じてよいと答えたら、アプリを終える（VST の画面などのほかの窓も閉じる）
             let exit = app.handle().clone();
-            host.set_close(Arc::new(move || exit.exit(0)));
+            // ほかのアプリの窓（新しいウィンドウ）が残っていれば、メインの窓だけ閉じる
+            host.set_close(Arc::new(move || {
+                let others = exit.webview_windows().keys().any(|l| l.starts_with("app-"));
+                match exit.get_webview_window("main") {
+                    Some(w) if others => {
+                        let _ = w.destroy();
+                    }
+                    _ => exit.exit(0),
+                }
+            }));
             // ピッチの処理などをネイティブで（Worker が wasm の代わりに呼ぶ）
             // アプリの更新（/app/update）と、ピッチの処理など（/dsp）
             let updater = app.handle().clone();
@@ -166,4 +108,78 @@ fn open_external(app: &tauri::AppHandle, url: &tauri::Url) {
     if matches!(url.scheme(), "http" | "https" | "mailto") {
         let _ = app.opener().open_url(url.as_str(), None::<&str>);
     }
+}
+
+static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// アプリの窓の決まりごと: ページのタイトルを窓のタイトルにする（閉じる印なら閉じる）、外のページは既定のブラウザーで開く、
+/// 空のページはサブウィンドウ（持ち主はメイン。URL 欄なし）、アプリのページは新しいウィンドウ（別の窓としてタスクバーに並ぶ）にする
+fn attach<'a>(builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>, app: tauri::AppHandle, name: String) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
+    let nav = app.clone();
+    let title_name = name.clone();
+    builder
+        .on_document_title_changed(move |window, title| {
+            // ページが閉じたいとき（pevenmui の WindowPortal と useLeaveGuard が印のタイトルにする）は、窓ごと閉じる
+            if title == "__wevocal_close__" {
+                let _ = window.destroy();
+                return;
+            }
+            let _ = window.set_title(&window_title(&title, &title_name));
+        })
+        .on_navigation(move |url| {
+            if is_app_url(url) {
+                return true;
+            }
+            open_external(&nav, url);
+            false
+        })
+        .on_new_window(move |url, features| {
+            if !is_app_url(&url) {
+                open_external(&app, &url);
+                return tauri::webview::NewWindowResponse::Deny;
+            }
+            let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let sub = url.as_str() == "about:blank";
+            let label = format!("{}-{n}", if sub { "sub" } else { "app" });
+            let mut b = attach(tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(url)), app.clone(), name.clone());
+            if sub {
+                // 持ち主をメインのウィンドウにする（タスクバーに別のアプリのように並ばず、メインの手前に出る）
+                b = b.window_features(features);
+                if let Some(main) = app.get_webview_window("main") {
+                    match b.parent(&main) {
+                        Ok(p) => b = p,
+                        Err(_) => return tauri::webview::NewWindowResponse::Deny,
+                    }
+                }
+            } else {
+                b = b.inner_size(1280.0, 800.0);
+            }
+            match b.build() {
+                Ok(window) => {
+                    if !sub {
+                        guard_close(&window, true);
+                    }
+                    tauri::webview::NewWindowResponse::Create { window }
+                }
+                Err(_) => tauri::webview::NewWindowResponse::Deny,
+            }
+        })
+}
+
+/// 閉じるボタンで、ページに保存していない変更の確認を頼む。ページが答えないときに閉じられなくならないよう、3 秒以内にもう一度押したら確認せずに閉じる。
+/// only は、アプリを終えずにこの窓だけ閉じる（新しいウィンドウ）
+fn guard_close(window: &tauri::WebviewWindow, only: bool) {
+    let w = window.clone();
+    let last = std::sync::Mutex::new(None::<std::time::Instant>);
+    window.on_window_event(move |e| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+            let mut l = last.lock().unwrap();
+            if l.is_some_and(|t| t.elapsed().as_secs() < 3) {
+                return;
+            }
+            *l = Some(std::time::Instant::now());
+            api.prevent_close();
+            let _ = w.eval(if only { "window.__wevocalRequestClose ? window.__wevocalRequestClose(true) : (document.title = '__wevocal_close__')" } else { "(window.__wevocalRequestClose || (() => fetch('http://wevocal.localhost/app/close', { method: 'POST' })))()" });
+        }
+    });
 }
