@@ -43,6 +43,11 @@ pub fn run() {
                     let mut builder = tauri::WebviewWindowBuilder::new(&opener, label, tauri::WebviewUrl::External(url))
                         .window_features(features)
                         .on_document_title_changed(move |window, title| {
+                            // ページが閉じたいとき（pevenmui の WindowPortal が印のタイトルにする）は、窓ごと閉じる
+                            if title == "__wevocal_close__" {
+                                let _ = window.destroy();
+                                return;
+                            }
                             let _ = window.set_title(&window_title(&title, &name));
                         });
                     // 持ち主をメインのウィンドウにする（タスクバーに別のアプリのように並ばず、メインの手前に出る）
