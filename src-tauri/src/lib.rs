@@ -24,22 +24,26 @@ pub fn run() {
             // メインのウィンドウ（設定の 1 つ目）。サブウィンドウ（WindowPortal が開く空のページ）だけを許し、ほかのページは開かせない。
             // サブウィンドウは URL 欄の無い Tauri のウィンドウで開き、ページのタイトルを窓のタイトルにする
             let config = app.config().app.windows[0].clone();
+            let app_name = config.title.clone();
             let opener = app.handle().clone();
             let count = std::sync::atomic::AtomicUsize::new(0);
+            let main_name = app_name.clone();
+            let sub_name = app_name.clone();
             tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
                 // ページのタイトル（プロジェクトの名前）を窓のタイトルにする（インストールした PWA と同じ）
-                .on_document_title_changed(|window, title| {
-                    let _ = window.set_title(&title);
+                .on_document_title_changed(move |window, title| {
+                    let _ = window.set_title(&window_title(&title, &main_name));
                 })
                 .on_new_window(move |url, features| {
                     if url.as_str() != "about:blank" {
                         return tauri::webview::NewWindowResponse::Deny;
                     }
                     let label = format!("sub-{}", count.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+                    let name = sub_name.clone();
                     let built = tauri::WebviewWindowBuilder::new(&opener, label, tauri::WebviewUrl::External(url))
                         .window_features(features)
-                        .on_document_title_changed(|window, title| {
-                            let _ = window.set_title(&title);
+                        .on_document_title_changed(move |window, title| {
+                            let _ = window.set_title(&window_title(&title, &name));
                         })
                         .build();
                     match built {
@@ -98,4 +102,13 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// 窓のタイトル。WebView2 はページのタイトルがまだ無いとき、URL のホスト名（tauri.localhost など）を知らせてくるので、そのときはアプリの名前にする
+fn window_title(title: &str, app_name: &str) -> String {
+    if title.trim().is_empty() || title.contains("localhost") || title.starts_with("about:") {
+        app_name.to_string()
+    } else {
+        title.to_string()
+    }
 }
