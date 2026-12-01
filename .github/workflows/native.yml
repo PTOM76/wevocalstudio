@@ -1,5 +1,8 @@
 # ネイティブ版（Tauri）を Windows、macOS、Linux でビルドし、GitHub Releases に上げる。v から始まるタグを push すると動く。
-# 各 OS のビルドを下書きのリリースに上げ、すべて成功したら公開する（自動更新の latest.json も、すべての OS の分をまとめて上げる）
+# 1. 下書きのリリースを作る（タグは push 済みのものを使い、新しく作らない）
+# 2. 各 OS のビルドを、その下書きに上げる（自動更新の latest.json も、すべての OS の分をまとめて上げる）
+# 3. すべて成功したら公開する
+# 標準のトークン（GITHUB_TOKEN）でリリースを作れないときは、Secrets の RELEASE_TOKEN（個人のアクセストークン。contents の読み書き）を使う
 name: Native release
 
 on:
@@ -10,8 +13,31 @@ on:
 permissions:
   contents: write
 
+env:
+  GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+  RELEASE_NAME: WeVocal Studio ${{ github.ref_name }}
+
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.draft.outputs.id }}
+    steps:
+      - id: draft
+        shell: bash
+        run: |
+          tag="${{ github.ref_name }}"
+          repo="${{ github.repository }}"
+          # 前の失敗で残った下書きがあれば使う
+          if ! gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
+            gh release create "$tag" --repo "$repo" --verify-tag --draft --title "$RELEASE_NAME" --notes ""
+          fi
+          echo "id=$(gh api "repos/$repo/releases" --jq ".[] | select(.tag_name == \"$tag\") | .id" | head -n1)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: release
     permissions:
       contents: write
     strategy:
@@ -59,26 +85,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libgtk-3-dev
       - run: npm ci
+      # リリースは作らず、1 で作った下書きに上げる
       - uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: WeVocal Studio v__VERSION__
-          releaseBody: ''
-          releaseDraft: true
-          prerelease: false
+          releaseId: ${{ needs.release.outputs.id }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
   publish:
-    needs: build
+    needs: [release, build]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-    runs-on: ubuntu-latest
     steps:
       - run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false --latest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
