@@ -116,7 +116,11 @@ fn is_app_url(url: &tauri::Url) -> bool {
 fn open_external(app: &tauri::AppHandle, url: &tauri::Url) {
     use tauri_plugin_opener::OpenerExt;
     if matches!(url.scheme(), "http" | "https" | "mailto") {
-        let _ = app.opener().open_url(url.as_str(), None::<&str>);
+        // WebView2 の知らせの中で ShellExecute を呼ぶと開かないことがあるため、別のスレッドで開く
+        let (app, url) = (app.clone(), url.to_string());
+        std::thread::spawn(move || {
+            let _ = app.opener().open_url(url, None::<&str>);
+        });
     }
 }
 
