@@ -4,7 +4,7 @@
 #[cfg(target_os = "macos")]
 pub fn mac_left_down() -> bool {
     #[link(name = "CoreGraphics", kind = "framework")]
-    extern "C" {
+    unsafe extern "C" {
         fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
     }
     // kCGEventSourceStateCombinedSessionState = 0、kCGMouseButtonLeft = 0
