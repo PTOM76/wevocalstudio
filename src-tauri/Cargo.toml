@@ -1,6 +1,6 @@
 [package]
 name = "wevocalstudio"
-version = "0.1.10"
+version = "0.1.11"
 description = "WeVocal Studio のネイティブ版（Tauri）"
 license = "MIT"
 edition = "2024"

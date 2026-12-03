@@ -1,7 +1,7 @@
 {
   "name": "wevocalstudio",
   "private": true,
-  "version": "0.1.10",
+  "version": "0.1.11",
   "type": "module",
   "description": "Webブラウザ上でトラックにブロックとして音声やMIDIなどを並べて編集する総合音声ツール(DAW)",
   "license": "MIT",
