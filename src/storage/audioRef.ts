@@ -1,8 +1,8 @@
 // 元の音をファイルに入れずに参照する。読み込んだ音声ファイルの場所（ネイティブ版はパス、PWA 版はファイル名と IndexedDB に置いたハンドル）と、そこからの読み込み
 import { decodeFile, isNative, readNativeAudio, type Clip } from 'wevocal-lib'
 import { nativePathOf } from 'pevenmui'
-import { fileRefOf } from 'pevenmui/web'
-import { idbGet, idbPut } from './idb'
+import { fileRefOfDropped } from 'pevenmui/web'
+import { idbGet, idbKeys, idbPut } from './idb'
 
 /** 音声ファイルの場所。`handle` は PWA 版で、ファイルのハンドルを置いた IndexedDB のキー */
 export interface AudioRef {
@@ -19,21 +19,35 @@ const isHandle = (h: unknown): h is ReadHandle => !!h && (h as ReadHandle).kind 
 /** 参照を選べるか（ネイティブ版と、ファイルを選ぶ画面でハンドルを取れるブラウザー。Chrome、Edge） */
 export const canReferenceAudio = () => isNative() || (typeof window !== 'undefined' && 'showOpenFilePicker' in window)
 
+const HANDLE_PREFIX = 'audiohandle:'
+
+/** 同じファイルのハンドルがもう置いてあれば、そのキー（同じファイルを読み込むたびに増えないようにする） */
+async function sameHandle(h: ReadHandle): Promise<string | undefined> {
+  const keys = await idbKeys(HANDLE_PREFIX)
+  for (const key of keys) {
+    const x = await idbGet(key).catch(() => undefined)
+    if (isHandle(x) && (await x.isSameEntry(h).catch(() => false))) return key
+  }
+  return undefined
+}
+
 /** 開いたファイルやドロップしたファイルの場所。わからなければ undefined（音声をプロジェクトに入れる） */
 export async function refOfFile(file: File): Promise<AudioRef | undefined> {
-  const ref = fileRefOf(file)
+  const ref = await fileRefOfDropped(file)
   if (isNative()) {
     const path = nativePathOf(ref)
     return path ? { path } : undefined
   }
   if (!isHandle(ref)) return undefined
-  const handle = `audiohandle:${crypto.randomUUID()}`
   try {
+    const same = await sameHandle(ref)
+    if (same) return { path: file.name, handle: same }
+    const handle = `${HANDLE_PREFIX}${crypto.randomUUID()}`
     await idbPut(handle, ref)
+    return { path: file.name, handle }
   } catch {
     return undefined
   }
-  return { path: file.name, handle }
 }
 
 async function decodeAt(data: Blob, name: string): Promise<Clip | null> {
