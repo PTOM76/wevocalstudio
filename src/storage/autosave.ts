@@ -113,7 +113,7 @@ async function writeSource(s: Source) {
 /** 今の作業（全タブ）を書く。元の音はまだ書いていないものだけ、どのタブでも使われなくなったものは消す */
 /** `reference` なら、場所のわかる元の音は書かずに場所だけを書く */
 export async function saveAutosave(list: SavedTab[], active: number, reference = false) {
-  const isRef = (s: Source) => !!(reference && s.path && !s.missing)
+  const isRef = (s: Source) => !!(reference && (s.path || s.missing))
   for (const s of list.flatMap((x) => x.project.sources).filter((s) => !isRef(s))) {
     if (written.has(s.id) || writing.has(s.id)) continue
     writing.add(s.id)
@@ -123,7 +123,7 @@ export async function saveAutosave(list: SavedTab[], active: number, reference =
   markActivity('autosave')
   const tabs = list.map(({ project: p, fileName }): TabMeta => ({
     fileName,
-    sources: p.sources.map((s) => ({ id: s.id, name: s.name, sampleRate: s.clip.sampleRate, ...(isRef(s) ? { path: s.path, ...(s.handle ? { handle: s.handle } : {}), channels: s.clip.channels.length, frames: s.clip.channels[0].length } : {}) })),
+    sources: p.sources.map((s) => ({ id: s.id, name: s.name, sampleRate: s.clip.sampleRate, ...(isRef(s) ? { path: s.path ?? s.missing, ...(s.handle ? { handle: s.handle } : {}), channels: s.clip.channels.length, frames: s.clip.channels[0].length } : {}) })),
     tempo: p.tempo,
     markers: p.markers,
     master: p.master,

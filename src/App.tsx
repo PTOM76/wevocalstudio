@@ -2,7 +2,7 @@
 import { isNativeApp, isStandalone } from 'pevenmui/web';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
-import { DockArea, NoticeMessage, revealNativePath, editBarEnabled, useAddonInstall, ContextMenu, SliderResetContext, TempoField, FULL_HEIGHT, WindowFocusContext, WindowModeContext, autoWindowMode, useConfirm, useMobileLayout, DocumentTabs } from 'pevenmui';
+import { DockArea, NoticeMessage, revealNativePath, editBarEnabled, useAddonInstall, ContextMenu, SliderResetContext, TempoField, FULL_HEIGHT, WindowFocusContext, WindowModeContext, autoWindowMode, useConfirm, useMobileLayout, DocumentTabs, useFilesPicker } from 'pevenmui';
 import StatusBar from './StatusBar';
 import { useAddonFolder } from './useAddonFolder';
 import AppHeader from './AppHeader';
@@ -107,7 +107,6 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
   // 非同期の処理の後で、ダイアログがまだ開いているかを見るための最新の状態
   const dialogsRef = useRef(dialogs);
   dialogsRef.current = dialogs;
-  const audioInput = useRef<HTMLInputElement>(null);
   // 時間軸に出すのは見えているトラックだけ（たたんだ親の子孫は隠す）
   const shown = useMemo(() => ({ ...project, tracks: visibleTracks(project) }), [project]);
   const moveVisibleTrack = (id: string, visibleTo: number) => {
@@ -181,6 +180,8 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
     fail,
   });
 
+  // 音声ファイルを選ぶ画面（PevenMUI の選ぶ画面にして、読み込んだファイルの場所を取れるようにする。プロジェクトに含めない設定で使う）
+  const audioPicker = useFilesPicker(AUDIO_ACCEPT, (f) => void load(f, importTarget.current), t('file.audioType'));
   // 何もない状態で最初に読み込んだ音からは、テンポを自動で解析する（設定）
   const load = (files: File[], at?: DropAt) => {
     const first = project.blocks.length === 0;
@@ -303,12 +304,12 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
     openFile: files.picker.open,
     importFiles: () => {
       importTarget.current = undefined;
-      audioInput.current?.click();
+      audioPicker.open();
     },
     ...midiFiles,
     importAt: (time, track) => {
       importTarget.current = track ? { track, start: time } : undefined;
-      audioInput.current?.click();
+      audioPicker.open();
     },
     save: files.save,
     saveAs: files.saveAs,
@@ -404,7 +405,7 @@ export default function App(p: { settings: Settings; onSettingsChange: (patch: P
         }}
       />
       {!touchLike && editBar}
-      <input ref={audioInput} type="file" accept={AUDIO_ACCEPT} multiple hidden onChange={(e) => void load(Array.from(e.target.files ?? []), importTarget.current).finally(() => (e.target.value = ''))} />
+      {audioPicker.input}
       {files.picker.input}
 
       {/* ドックの欄は、上、左、右、下の端に置ける。左と右は、中央（時間軸、下の欄、解析の欄、ミニマップ）と同じ高さで並べる */}

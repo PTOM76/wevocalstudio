@@ -45,7 +45,10 @@ export interface WriteOptions {
 }
 
 /** 参照で書く音声か */
-const referenced = (s: Source, o: WriteOptions) => !!(o.reference && s.path && !s.missing)
+/** 参照で書く音声か。見つからない音声も、無音を入れずに探す場所を書く */
+const referenced = (s: Source, o: WriteOptions) => !!(o.reference && (s.path || s.missing))
+/** 参照で書く場所（見つからない音声は、探していた場所） */
+const refPath = (s: Source) => s.path ?? s.missing!
 
 /** プロジェクトを 1 つのファイルにする。PCM は 32bit float のまま（元の音を劣化させない） */
 export function writeProject(p: Project, o: WriteOptions = {}): Blob {
@@ -53,8 +56,8 @@ export function writeProject(p: Project, o: WriteOptions = {}): Blob {
   const header: Header = {
     version: refs ? VERSION : 2,
     sources: p.sources.map((s) => {
-      const rel = referenced(s, o) && o.projectPath ? relativePath(o.projectPath, s.path!) : undefined
-      return { id: s.id, name: s.name, ...(s.missing ? { missing: s.missing } : {}), ...(referenced(s, o) ? { path: s.path, ...(rel ? { rel } : {}), ...(s.handle ? { handle: s.handle } : {}) } : {}), sampleRate: s.clip.sampleRate, channels: s.clip.channels.length, frames: s.clip.channels[0].length }
+      const rel = referenced(s, o) && o.projectPath ? relativePath(o.projectPath, refPath(s)) : undefined
+      return { id: s.id, name: s.name, ...(s.missing ? { missing: s.missing } : {}), ...(referenced(s, o) ? { path: refPath(s), ...(rel ? { rel } : {}), ...(s.handle ? { handle: s.handle } : {}) } : {}), sampleRate: s.clip.sampleRate, channels: s.clip.channels.length, frames: s.clip.channels[0].length }
     }),
     tempo: p.tempo,
     markers: p.markers,
@@ -81,12 +84,12 @@ export interface ReadResult {
   missing: number
 }
 
-/** 参照の音声を、相対パス、保存したときの場所の順に探して読む。長さが違えば別のファイルとして扱う */
+/** 参照の音声を、相対パス、保存したときの場所の順に探して読む。長さが違えば別のファイルとして扱う（保存したときに見つからなかったものは、長さがわからないので見ない） */
 async function readReferenced(s: StoredSource, projectPath: string | null | undefined): Promise<Clip | null> {
   const paths = [...(s.rel && projectPath ? [resolvePath(projectPath, s.rel)] : []), s.path!]
   for (const path of paths) {
     const clip = await readAudioAt(path, s.handle)
-    if (clip && clip.channels[0]?.length === s.frames && clip.sampleRate === s.sampleRate) return clip
+    if (clip && (s.missing || (clip.channels[0]?.length === s.frames && clip.sampleRate === s.sampleRate))) return clip
   }
   return null
 }
@@ -105,7 +108,7 @@ export async function readProject(file: Blob, projectPath?: string | null): Prom
   for (const s of header.sources) {
     if (s.path) {
       const clip = await readReferenced(s, projectPath)
-      if (clip) sources.push({ id: s.id, name: s.name, clip, duration: s.frames / s.sampleRate, path: s.path, ...(s.handle ? { handle: s.handle } : {}) })
+      if (clip) sources.push({ id: s.id, name: s.name, clip, duration: clip.channels[0].length / clip.sampleRate, path: s.path, ...(s.handle ? { handle: s.handle } : {}) })
       else {
         // 見つからない音声は、長さだけ合わせた無音にして、あとから割り当てる（ほかの DAW から読み込んだときと同じ）
         missing++

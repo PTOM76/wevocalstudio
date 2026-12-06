@@ -71,3 +71,18 @@ describe('writeProject と readProject', () => {
     expect(p.sources[0].clip.channels[0].length).toBe(100)
   })
 })
+
+describe('見つからない音声の保存', () => {
+  it('参照する設定では、無音を入れずに探す場所を書き、見つかれば長さが違っても読む', async () => {
+    disk.clear()
+    const silent: Source = { ...source('a', clip(100, 0)), missing: 'C:\w\a.wav' }
+    const blob = writeProject(project([silent]), { reference: true, projectPath: 'C:\w\song.wvst' })
+    expect(blob.size).toBeLessThan(writeProject(project([silent])).size - 100 * 2 * 4 + 64)
+    expect((await readProject(blob, 'C:\w\song.wvst')).missing).toBe(1)
+    disk.set('C:\w\a.wav', clip(80, 0.25))
+    const { project: p, missing } = await readProject(blob, 'C:\w\song.wvst')
+    expect(missing).toBe(0)
+    expect(p.sources[0].missing).toBeUndefined()
+    expect(p.sources[0].duration).toBeCloseTo(80 / 48000)
+  })
+})

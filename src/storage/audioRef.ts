@@ -20,6 +20,8 @@ const isHandle = (h: unknown): h is ReadHandle => !!h && (h as ReadHandle).kind 
 export const canReferenceAudio = () => isNative() || (typeof window !== 'undefined' && 'showOpenFilePicker' in window)
 
 const HANDLE_PREFIX = 'audiohandle:'
+/** ネイティブ版がパスから読める音声の拡張子（wevocal-lib/native の scan.rs の read_audio と同じ） */
+const NATIVE_EXT = ['.wav', '.wave', '.mp3', '.flac', '.ogg', '.oga', '.opus', '.aif', '.aiff', '.m4a']
 
 /** 同じファイルのハンドルがもう置いてあれば、そのキー（同じファイルを読み込むたびに増えないようにする） */
 async function sameHandle(h: ReadHandle): Promise<string | undefined> {
@@ -36,7 +38,8 @@ export async function refOfFile(file: File): Promise<AudioRef | undefined> {
   const ref = await fileRefOfDropped(file)
   if (isNative()) {
     const path = nativePathOf(ref)
-    return path ? { path } : undefined
+    // 読み直せない拡張子は参照にしない（音声をプロジェクトに入れる）
+    return path && NATIVE_EXT.some((e) => path.toLowerCase().endsWith(e)) ? { path } : undefined
   }
   if (!isHandle(ref)) return undefined
   try {
