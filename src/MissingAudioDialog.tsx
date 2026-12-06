@@ -3,7 +3,7 @@ import { Box, Button, DialogActions, DialogContent, LinearProgress, Typography }
 import { useEffect, useRef, useState } from 'react'
 import { WindowDialog, pevenFont } from 'pevenmui'
 import { pickFolderFiles } from 'pevenmui/web'
-import { pathOfFile } from './storage/audioRef'
+import { grantAudio, readAudioAt, refOfFile } from './storage/audioRef'
 import { AUDIO_ACCEPT, decodeFile, findNativeFiles, isNative, pickNativeFolder, readNativeAudio, type Clip } from 'wevocal-lib'
 import { matchAudio } from './exchange/fromExchange'
 import { useT } from './i18n'
@@ -13,8 +13,8 @@ import type { Project } from './project'
 const AUDIO_EXT = new Set(AUDIO_ACCEPT.split(',').map((s) => s.trim().toLowerCase()).filter((s) => s.startsWith('.')))
 const isAudioName = (name: string) => AUDIO_EXT.has(name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? '')
 
-/** `path` は読んだ音声ファイルの場所（ネイティブ版。参照で保存するときに使う） */
-export type AudioAssignment = { source: string; clip: Clip; name: string; path?: string }
+/** `path` と `handle` は読んだ音声ファイルの場所（参照で保存するときに使う。storage/audioRef.ts） */
+export type AudioAssignment = { source: string; clip: Clip; name: string; path?: string; handle?: string }
 
 export default function MissingAudioDialog(p: { open: boolean; project: Project; onAssign: (list: AudioAssignment[]) => void; onError: (e: unknown) => void; onNotify: (message: string) => void; onClose: () => void }) {
   const t = useT()
@@ -54,8 +54,7 @@ export default function MissingAudioDialog(p: { open: boolean; project: Project;
     if (!file || !target) return
     setBusy(target)
     try {
-      const path = pathOfFile(file)
-      p.onAssign([{ source: target, clip: await decodeFile(file), name: file.name, ...(path ? { path } : {}) }])
+      p.onAssign([{ source: target, clip: await decodeFile(file), name: file.name, ...(await refOfFile(file)) }])
     } catch (e) {
       p.onError(e)
     } finally {
@@ -113,6 +112,25 @@ export default function MissingAudioDialog(p: { open: boolean; project: Project;
       setProgress(null)
     }
   }
+  // PWA 版で、前に読み込んだときのハンドルが残っている音声（読み取りの許可を求めれば、そのまま読める）
+  const granted = isNative() ? [] : missing.filter((s) => s.handle)
+  const fromHandles = async () => {
+    setBusy('grant')
+    try {
+      const ok = new Set(await grantAudio(granted.map((s) => s.handle!)))
+      const list: AudioAssignment[] = []
+      for (const s of granted.filter((x) => ok.has(x.handle!))) {
+        const clip = await readAudioAt(s.missing!, s.handle)
+        if (clip) list.push({ source: s.id, clip, name: s.name, path: s.missing!, handle: s.handle })
+      }
+      if (list.length) p.onAssign(list)
+      p.onNotify(t('missingAudio.found', { n: list.length, total: missing.length }))
+    } catch (e) {
+      p.onError(e)
+    } finally {
+      setBusy(null)
+    }
+  }
   return (
     <WindowDialog open={p.open} onClose={p.onClose} title={t('missingAudio.title')} name="missingAudio" width={520} height={420} dialogProps={{ fullWidth: true, maxWidth: 'sm' }}>
       <DialogContent>
@@ -121,6 +139,11 @@ export default function MissingAudioDialog(p: { open: boolean; project: Project;
           {!missing.length && <Typography sx={{ fontSize: pevenFont('base') }}>{t('missingAudio.none')}</Typography>}
           {missing.length > 0 && (
             <Box>
+              {granted.length > 0 && (
+                <Button size="small" disabled={busy !== null} onClick={() => void fromHandles()}>
+                  {busy === 'grant' ? t('missingAudio.loading') : t('missingAudio.grant')}
+                </Button>
+              )}
               <Button size="small" disabled={busy !== null} onClick={(e) => void fromFolder(e.currentTarget.ownerDocument.defaultView ?? window)}>
                 {busy === 'folder' ? t('missingAudio.loading') : t('missingAudio.folder')}
               </Button>

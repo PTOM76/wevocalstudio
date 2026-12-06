@@ -19,7 +19,7 @@ const FORMAT = 3
 interface TabMeta {
   fileName: string
   /** `path` のあるものは音声を書かず、そのファイルから読み直す（設定の referenceAudio）。見つからなければ `channels` と `frames` で無音を置く */
-  sources: { id: string; name: string; sampleRate: number; path?: string; channels?: number; frames?: number }[]
+  sources: { id: string; name: string; sampleRate: number; path?: string; handle?: string; channels?: number; frames?: number }[]
   tempo?: Project['tempo']
   markers?: Project['markers']
   master: Project['master']
@@ -123,7 +123,7 @@ export async function saveAutosave(list: SavedTab[], active: number, reference =
   markActivity('autosave')
   const tabs = list.map(({ project: p, fileName }): TabMeta => ({
     fileName,
-    sources: p.sources.map((s) => ({ id: s.id, name: s.name, sampleRate: s.clip.sampleRate, ...(isRef(s) ? { path: s.path, channels: s.clip.channels.length, frames: s.clip.channels[0].length } : {}) })),
+    sources: p.sources.map((s) => ({ id: s.id, name: s.name, sampleRate: s.clip.sampleRate, ...(isRef(s) ? { path: s.path, ...(s.handle ? { handle: s.handle } : {}), channels: s.clip.channels.length, frames: s.clip.channels[0].length } : {}) })),
     tempo: p.tempo,
     markers: p.markers,
     master: p.master,
@@ -163,16 +163,16 @@ async function loadTab(meta: TabMeta): Promise<SavedTab> {
       const channels = values[index]
       if (!channels?.length) return
       const clip: Clip = { sampleRate: s.sampleRate, channels }
-      sources.push({ id: s.id, name: s.name, clip, duration: channels[0].length / s.sampleRate, ...(s.path ? { path: s.path } : {}) })
+      sources.push({ id: s.id, name: s.name, clip, duration: channels[0].length / s.sampleRate, ...(s.path ? { path: s.path } : {}), ...(s.handle ? { handle: s.handle } : {}) })
       written.add(s.id)
     })
   }
   // 場所だけを書いた元の音は、そのファイルから読み直す。読めなければ無音を置き、あとから割り当てる
   for (const s of meta.sources) {
     if (!s.path || !s.frames || sources.some((x) => x.id === s.id)) continue
-    const clip = await readAudioAt(s.path)
-    if (clip) sources.push({ id: s.id, name: s.name, clip, duration: clip.channels[0].length / clip.sampleRate, path: s.path })
-    else sources.push({ id: s.id, name: s.name, clip: { sampleRate: s.sampleRate, channels: Array.from({ length: s.channels ?? 1 }, () => new Float32Array(s.frames!)) }, duration: s.frames / s.sampleRate, missing: s.path })
+    const clip = await readAudioAt(s.path, s.handle)
+    if (clip) sources.push({ id: s.id, name: s.name, clip, duration: clip.channels[0].length / clip.sampleRate, path: s.path, ...(s.handle ? { handle: s.handle } : {}) })
+    else sources.push({ id: s.id, name: s.name, clip: { sampleRate: s.sampleRate, channels: Array.from({ length: s.channels ?? 1 }, () => new Float32Array(s.frames!)) }, duration: s.frames / s.sampleRate, missing: s.path, ...(s.handle ? { handle: s.handle } : {}) })
   }
   // 元の音が読めなかった波形ブロックは除く
   const blocks = meta.blocks.filter((b) => sources.some((s) => s.id === b.source)).map(fillBlock)

@@ -1,18 +1,76 @@
-// 元の音をファイルに入れずにパスで参照する（ネイティブ版）。読み込んだ音声ファイルの場所と、パスからの読み込み
+// 元の音をファイルに入れずに参照する。読み込んだ音声ファイルの場所（ネイティブ版はパス、PWA 版はファイル名と IndexedDB に置いたハンドル）と、そこからの読み込み
 import { decodeFile, isNative, readNativeAudio, type Clip } from 'wevocal-lib'
 import { nativePathOf } from 'pevenmui'
 import { fileRefOf } from 'pevenmui/web'
+import { idbGet, idbPut } from './idb'
 
-/** 開いたファイルやドロップしたファイルの場所（ネイティブ版のみ。わからなければ undefined） */
-export const pathOfFile = (file: File): string | undefined => (isNative() ? (nativePathOf(fileRefOf(file)) ?? undefined) : undefined)
+/** 音声ファイルの場所。`handle` は PWA 版で、ファイルのハンドルを置いた IndexedDB のキー */
+export interface AudioRef {
+  path: string
+  handle?: string
+}
 
-/** パスの音声を読む（ネイティブ版。読めなければ null） */
-export async function readAudioAt(path: string): Promise<Clip | null> {
-  const buf = await readNativeAudio(path)
-  if (!buf) return null
+type ReadHandle = FileSystemFileHandle & {
+  queryPermission?: (o: { mode: 'read' }) => Promise<PermissionState>
+  requestPermission?: (o: { mode: 'read' }) => Promise<PermissionState>
+}
+const isHandle = (h: unknown): h is ReadHandle => !!h && (h as ReadHandle).kind === 'file' && typeof (h as ReadHandle).getFile === 'function' && nativePathOf(h) === null
+
+/** 参照を選べるか（ネイティブ版と、ファイルを選ぶ画面でハンドルを取れるブラウザー。Chrome、Edge） */
+export const canReferenceAudio = () => isNative() || (typeof window !== 'undefined' && 'showOpenFilePicker' in window)
+
+/** 開いたファイルやドロップしたファイルの場所。わからなければ undefined（音声をプロジェクトに入れる） */
+export async function refOfFile(file: File): Promise<AudioRef | undefined> {
+  const ref = fileRefOf(file)
+  if (isNative()) {
+    const path = nativePathOf(ref)
+    return path ? { path } : undefined
+  }
+  if (!isHandle(ref)) return undefined
+  const handle = `audiohandle:${crypto.randomUUID()}`
   try {
-    return await decodeFile(new File([buf], path.split(/[\\/]/).pop() ?? path))
+    await idbPut(handle, ref)
+  } catch {
+    return undefined
+  }
+  return { path: file.name, handle }
+}
+
+async function decodeAt(data: Blob, name: string): Promise<Clip | null> {
+  try {
+    return await decodeFile(new File([data], name))
   } catch {
     return null
   }
+}
+
+/** 場所の音声を読む。PWA 版は読み取りの許可が残っているときだけ読む（許可を求めるには操作が要る。grantAudio）。読めなければ null */
+export async function readAudioAt(path: string, handle?: string): Promise<Clip | null> {
+  const name = path.split(/[\\/]/).pop() ?? path
+  if (isNative()) {
+    const buf = await readNativeAudio(path)
+    return buf ? decodeAt(new Blob([buf]), name) : null
+  }
+  if (!handle) return null
+  try {
+    const h = await idbGet(handle)
+    if (!isHandle(h) || (await h.queryPermission?.({ mode: 'read' })) !== 'granted') return null
+    return decodeAt(await h.getFile(), name)
+  } catch {
+    return null
+  }
+}
+
+/** PWA 版で、ハンドルの読み取りの許可を求める（ボタンを押したときに呼ぶ）。許可されたハンドルのキー */
+export async function grantAudio(handles: string[]): Promise<string[]> {
+  const ok: string[] = []
+  for (const key of handles) {
+    try {
+      const h = await idbGet(key)
+      if (isHandle(h) && (await h.requestPermission?.({ mode: 'read' })) === 'granted') ok.push(key)
+    } catch {
+      // 許可を求められなかったものは手で選んでもらう
+    }
+  }
+  return ok
 }

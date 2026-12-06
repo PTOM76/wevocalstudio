@@ -2,11 +2,12 @@
 import { canMidiInput } from '../useMidiInput'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Box, Button, Typography } from '@mui/material'
-import { isNative, listInputDevices, type InputDevice } from 'wevocal-lib'
+import { listInputDevices, type InputDevice } from 'wevocal-lib'
 import { AddonFolderRow, AddonSection, addonFolderSupported, Check, Choice, Group, KeymapEditor, LogRunRow, Row, pevenFont, type WindowMode } from 'pevenmui'
 import { EXTRACT_MODELS, isMdxModel, resolveModel, type VocalModel } from 'wevocalextractor/host'
 import { backendAllowed } from 'wevocalextractor/compat'
 import { ADDONS } from '../addons'
+import { canReferenceAudio } from '../storage/audioRef'
 import { diagnoseExtract } from '../useExtract'
 import { UpdateSection } from 'pevenmui/pwa'
 import { AlgorithmSelect, OutputDeviceRow } from 'wevocal-lib/react'
@@ -121,7 +122,7 @@ export function settingsPages({ draft, set, t, onClose, go, project }: { draft: 
           {S('rememberFolder')}
           {S('startFolder')}
           {S('recentFiles')}
-          {isNative() && S('referenceAudio')}
+          {canReferenceAudio() && S('referenceAudio')}
           {S('exchangeBlocks')}
           {S('exchangeFx')}
           {S('exchangeFxPrefer')}

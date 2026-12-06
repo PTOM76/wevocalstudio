@@ -220,7 +220,7 @@ src/settings/items/
 
 src/storage/
   audioPath.ts  プロジェクトファイルから見た音声ファイルの相対パスと、その逆（Windows と macOS のパス）
-  audioRef.ts  元の音をファイルに入れずにパスで参照する（ネイティブ版）。読み込んだ音声ファイルの場所と、パスからの読み込み
+  audioRef.ts  元の音をファイルに入れずに参照する。読み込んだ音声ファイルの場所（ネイティブ版はパス、PWA 版はファイル名と IndexedDB に置いたハンドル）と、そこからの読み込み
   autosave.ts  作業の自動保存と復元（IndexedDB。開いているタブすべて）。元の音は書き換えないので 1 回だけ書き、トラックと波形ブロックは変わるたびに書く。書き込みは Worker
   autosaveWorker.ts  自動保存の書き込みと読み出しをする Worker。数十〜百 MB の元の音の複製と保存を画面のスレッドから外す（WeVocalSynth と同じ）
   dataFolder.ts  設定と自動保存した作業を、指定したフォルダーにも写す（PWA を消しても戻せるように。処理は PevenMUI。WeVocalSynth と同じ）。画面と自動保存の Worker の両方から使う

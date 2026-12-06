@@ -1225,6 +1225,7 @@
   "missingAudio.found": "Assigned {n} of {total}",
   "missingAudio.searching": "Searching the folder…",
   "missingAudio.progress": "Loading ({done} / {total}) {name}",
+  "missingAudio.grant": "Load from previous location",
 
   "dawExport.titleRpp": "Export as REAPER Project",
   "dawExport.titleDawproject": "Export as DAWproject",

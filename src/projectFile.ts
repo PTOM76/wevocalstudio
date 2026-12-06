@@ -19,6 +19,8 @@ interface StoredSource {
   /** 参照する音声ファイルの場所と、プロジェクトファイルからの相対パス。あるものは PCM を並べない */
   path?: string
   rel?: string
+  /** PWA 版で、音声ファイルのハンドルを置いた IndexedDB のキー（同じブラウザーで開いたときだけ使える） */
+  handle?: string
   sampleRate: number
   channels: number
   frames: number
@@ -52,7 +54,7 @@ export function writeProject(p: Project, o: WriteOptions = {}): Blob {
     version: refs ? VERSION : 2,
     sources: p.sources.map((s) => {
       const rel = referenced(s, o) && o.projectPath ? relativePath(o.projectPath, s.path!) : undefined
-      return { id: s.id, name: s.name, ...(s.missing ? { missing: s.missing } : {}), ...(referenced(s, o) ? { path: s.path, ...(rel ? { rel } : {}) } : {}), sampleRate: s.clip.sampleRate, channels: s.clip.channels.length, frames: s.clip.channels[0].length }
+      return { id: s.id, name: s.name, ...(s.missing ? { missing: s.missing } : {}), ...(referenced(s, o) ? { path: s.path, ...(rel ? { rel } : {}), ...(s.handle ? { handle: s.handle } : {}) } : {}), sampleRate: s.clip.sampleRate, channels: s.clip.channels.length, frames: s.clip.channels[0].length }
     }),
     tempo: p.tempo,
     markers: p.markers,
@@ -83,7 +85,7 @@ export interface ReadResult {
 async function readReferenced(s: StoredSource, projectPath: string | null | undefined): Promise<Clip | null> {
   const paths = [...(s.rel && projectPath ? [resolvePath(projectPath, s.rel)] : []), s.path!]
   for (const path of paths) {
-    const clip = await readAudioAt(path)
+    const clip = await readAudioAt(path, s.handle)
     if (clip && clip.channels[0]?.length === s.frames && clip.sampleRate === s.sampleRate) return clip
   }
   return null
@@ -103,12 +105,12 @@ export async function readProject(file: Blob, projectPath?: string | null): Prom
   for (const s of header.sources) {
     if (s.path) {
       const clip = await readReferenced(s, projectPath)
-      if (clip) sources.push({ id: s.id, name: s.name, clip, duration: s.frames / s.sampleRate, path: s.path })
+      if (clip) sources.push({ id: s.id, name: s.name, clip, duration: s.frames / s.sampleRate, path: s.path, ...(s.handle ? { handle: s.handle } : {}) })
       else {
         // 見つからない音声は、長さだけ合わせた無音にして、あとから割り当てる（ほかの DAW から読み込んだときと同じ）
         missing++
         const clip: Clip = { sampleRate: s.sampleRate, channels: Array.from({ length: s.channels }, () => new Float32Array(s.frames)) }
-        sources.push({ id: s.id, name: s.name, clip, duration: s.frames / s.sampleRate, missing: s.path })
+        sources.push({ id: s.id, name: s.name, clip, duration: s.frames / s.sampleRate, missing: s.path, ...(s.handle ? { handle: s.handle } : {}) })
       }
       continue
     }

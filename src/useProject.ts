@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react'
 import { useHistory } from 'wevocal-lib/react'
 import { ProjectDocument, type RangeStyle } from './document/ProjectDocument'
 import { keepFrozen } from './freeze'
-import { pathOfFile } from './storage/audioRef'
+import { refOfFile } from './storage/audioRef'
 import { decodeFile, historySteps, type AutoPoint, type Clip, type Range } from 'wevocal-lib'
 import { defaultInstrument } from './midiImport'
 import * as edit from './document/edits/blocks'
@@ -106,8 +106,8 @@ export function useProject(defaults: PitchDefaults & { historyLimit: number; def
   const replaceSource = useCallback(
     async (ids: string[], file: File) => {
       const clip = await decodeNamed(file)
-      const path = pathOfFile(file)
-      const source: Source = { id: newId(), name: file.name, clip, duration: clip.channels[0].length / clip.sampleRate, ...(path ? { path } : {}) }
+      const ref = await refOfFile(file)
+      const source: Source = { id: newId(), name: file.name, clip, duration: clip.channels[0].length / clip.sampleRate, ...ref }
       change((p) => ({
         ...p,
         sources: [...p.sources, source],
@@ -131,8 +131,8 @@ export function useProject(defaults: PitchDefaults & { historyLimit: number; def
       const added: Source[] = []
       for (const file of files) {
         const clip = await decodeNamed(file)
-        const path = pathOfFile(file)
-        const source: Source = { id: newId(), name: file.name, clip, duration: clip.channels[0].length / clip.sampleRate, ...(path ? { path } : {}) }
+        const ref = await refOfFile(file)
+        const source: Source = { id: newId(), name: file.name, clip, duration: clip.channels[0].length / clip.sampleRate, ...ref }
         added.push(source)
         const name = file.name.replace(/\.[^.]+$/, '')
         const begin = start
