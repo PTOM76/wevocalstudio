@@ -2,6 +2,7 @@
 import { readZip } from 'pevenmui/web'
 import { decodeFile, externalPackage, findPlugin, installedPlugins, installPackage, jsfxPackage, readReaperJsfx, vstParamsFromChunk, type Clip, type PluginManifest } from 'wevocal-lib'
 import type { Project } from '../project'
+import { refOfFile, type AudioRef } from '../storage/audioRef'
 import { readDawproject } from './dawprojectRead'
 import { baseName, fromExchange } from './fromExchange'
 import { readRpp } from './rppRead'
@@ -79,18 +80,24 @@ export async function importDaw(files: File[], pitchMap?: ReaperPitchMap): Promi
   for (const [k, v] of entries) byName.set(baseName(k).toLowerCase(), v)
   for (const f of files) if (f !== main) byName.set(f.name.toLowerCase(), f)
   const audio = new Map<string, Clip>()
+  // 一緒に選んだファイルから読んだ音の場所（zip の中の音には無い）。参照で保存するときに使う
+  const refs = new Map<Clip, AudioRef>()
   const paths = new Set(x.tracks.flatMap((t) => t.clips.map((c) => c.file)))
   for (const path of paths) {
     const blob = entries.get(path.replace(/\\/g, '/')) ?? byName.get(baseName(path).toLowerCase())
     if (!blob) continue
     try {
-      audio.set(path, await decodeFile(blob instanceof File ? blob : new File([blob], baseName(path))))
+      const clip = await decodeFile(blob instanceof File ? blob : new File([blob], baseName(path)))
+      audio.set(path, clip)
+      const ref = blob instanceof File && files.includes(blob) ? await refOfFile(blob) : undefined
+      if (ref) refs.set(clip, ref)
     } catch (e) {
       console.warn('Failed to decode audio for DAW import', { path, error: e })
     }
   }
   const jsfx = await installReaperJsfx(x)
   const { project, missing, skippedFx } = fromExchange(x, audio, installedPlugins(), pitchMap, jsfx)
+  project.sources = project.sources.map((s) => (refs.has(s.clip) ? { ...s, ...refs.get(s.clip) } : s))
   // 塊でしか状態を持たない VST は、塊を戻したときのつまみの値を VST から読み、画面のつまみと音をそろえる
   for (const t of project.tracks)
     for (const s of t.fx ?? []) {
