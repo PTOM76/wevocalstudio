@@ -3,6 +3,7 @@ import { Box, Button, DialogActions, DialogContent, LinearProgress, Typography }
 import { useEffect, useRef, useState } from 'react'
 import { WindowDialog, pevenFont } from 'pevenmui'
 import { pickFolderFiles } from 'pevenmui/web'
+import { pathOfFile } from './storage/audioRef'
 import { AUDIO_ACCEPT, decodeFile, findNativeFiles, isNative, pickNativeFolder, readNativeAudio, type Clip } from 'wevocal-lib'
 import { matchAudio } from './exchange/fromExchange'
 import { useT } from './i18n'
@@ -12,7 +13,8 @@ import type { Project } from './project'
 const AUDIO_EXT = new Set(AUDIO_ACCEPT.split(',').map((s) => s.trim().toLowerCase()).filter((s) => s.startsWith('.')))
 const isAudioName = (name: string) => AUDIO_EXT.has(name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? '')
 
-export type AudioAssignment = { source: string; clip: Clip; name: string }
+/** `path` は読んだ音声ファイルの場所（ネイティブ版。参照で保存するときに使う） */
+export type AudioAssignment = { source: string; clip: Clip; name: string; path?: string }
 
 export default function MissingAudioDialog(p: { open: boolean; project: Project; onAssign: (list: AudioAssignment[]) => void; onError: (e: unknown) => void; onNotify: (message: string) => void; onClose: () => void }) {
   const t = useT()
@@ -36,7 +38,7 @@ export default function MissingAudioDialog(p: { open: boolean; project: Project;
         if (!buf) continue
         const name = s.missing!.split(/[\\/]/).pop() ?? s.missing!
         try {
-          list.push({ source: s.id, clip: await decodeFile(new File([buf], name)), name })
+          list.push({ source: s.id, clip: await decodeFile(new File([buf], name)), name, path: s.missing! })
         } catch {
           // 読めない形式は手で選んでもらう
         }
@@ -52,7 +54,8 @@ export default function MissingAudioDialog(p: { open: boolean; project: Project;
     if (!file || !target) return
     setBusy(target)
     try {
-      p.onAssign([{ source: target, clip: await decodeFile(file), name: file.name }])
+      const path = pathOfFile(file)
+      p.onAssign([{ source: target, clip: await decodeFile(file), name: file.name, ...(path ? { path } : {}) }])
     } catch (e) {
       p.onError(e)
     } finally {
@@ -76,7 +79,7 @@ export default function MissingAudioDialog(p: { open: boolean; project: Project;
           const name = nameOf(s.missing!)
           setProgress({ done: list.length, total: hits.length, name })
           const buf = await readNativeAudio(where[name.toLowerCase()])
-          if (buf) list.push({ source: s.id, clip: await decodeFile(new File([buf], name)), name })
+          if (buf) list.push({ source: s.id, clip: await decodeFile(new File([buf], name)), name, path: where[name.toLowerCase()] })
         }
         setProgress({ done: list.length, total: hits.length, name: '' })
         await new Promise((r) => setTimeout(r, 30))

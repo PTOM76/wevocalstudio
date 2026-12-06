@@ -71,8 +71,9 @@ export function useProjectFile(o: {
 
   const openProjectFile = async (file: File) => {
     try {
-      const p = await readProject(file)
+      const { project: p, missing } = await readProject(file, nativePathOf(fileRefOf(file)))
       o.onOpened(p, file.name.replace(/\.[^.]+$/, ''), fileRefOf(file) ?? null)
+      if (missing) o.onMissingAudio()
       void missingFx(p).then((ids) => ids.length && o.onMissingPlugins(ids))
     } catch (e) {
       o.fail(e)
@@ -113,7 +114,7 @@ export function useProjectFile(o: {
     if (!target) return
     const p = o.project
     try {
-      await target.write(writeProject(p))
+      await target.write(writeProject(p, { reference: settings.referenceAudio, projectPath: nativePathOf(target.file) }))
       fileRef.current = target.file ?? fileRef.current
       setSaved(p)
       o.notify(t('toast.saved'))
@@ -169,7 +170,7 @@ export function useProjectFile(o: {
       const before = sourcesBytes(o.project)
       const q = await optimizeProject(o.project, opt, (v) => job.update(v), controller.signal)
       controller.signal.throwIfAborted()
-      await target.write(writeProject(q))
+      await target.write(writeProject(q, { reference: settings.referenceAudio && !opt.embedAudio, projectPath: nativePathOf(target.file) }))
       const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`
       o.notify(t('toast.optimized', { before: mb(before), after: mb(sourcesBytes(q)) }))
     } catch (e) {

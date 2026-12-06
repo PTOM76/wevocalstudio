@@ -5,14 +5,15 @@ import { WindowDialog, enterToSubmit } from 'pevenmui'
 import { useT, type MessageKey } from './i18n'
 import type { OptimizeOptions } from './optimize'
 
-export default function OptimizeDialog(p: { open: boolean; selected: string[]; onClose: () => void; onRun: (o: OptimizeOptions) => void }) {
+export default function OptimizeDialog(p: { open: boolean; selected: string[]; onClose: () => void; onRun: (o: OptimizeOptions) => void; referenceAudio: boolean }) {
   const t = useT()
   const [bake, setBake] = useState<OptimizeOptions['bake']>('none')
   const [onlySelected, setOnlySelected] = useState(false)
   const [trim, setTrim] = useState(true)
   const [dropUnused, setDropUnused] = useState(true)
+  const [embedAudio, setEmbedAudio] = useState(true)
   const run = () => {
-    p.onRun({ bake, scope: onlySelected && p.selected.length ? p.selected : null, trim, dropUnused })
+    p.onRun({ bake, scope: onlySelected && p.selected.length ? p.selected : null, trim, dropUnused, embedAudio })
     p.onClose()
   }
   const heading = (key: MessageKey) => (
@@ -50,6 +51,13 @@ export default function OptimizeDialog(p: { open: boolean; selected: string[]; o
             <FormControlLabel control={<Checkbox size="small" checked={trim} onChange={(e) => setTrim(e.target.checked)} />} label={t('optimize.trim')} />
             <FormControlLabel control={<Checkbox size="small" checked={dropUnused} onChange={(e) => setDropUnused(e.target.checked)} />} label={t('optimize.dropUnused')} />
           </Stack>
+          {/* 音声の場所だけを書く設定のときだけ、ほかのパソコンに渡せるよう音声を入れるかを選べる */}
+          {p.referenceAudio && (
+            <Stack spacing={0.5}>
+              {heading('optimize.audio')}
+              <FormControlLabel control={<Checkbox size="small" checked={embedAudio} onChange={(e) => setEmbedAudio(e.target.checked)} />} label={t('optimize.embedAudio')} />
+            </Stack>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions>

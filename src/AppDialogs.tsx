@@ -166,7 +166,7 @@ export default function AppDialogs(p: {
         finish={{ normalize: p.settings.exportNormalize, fadeMs: p.settings.exportFadeMs }}
         onFinishChange={(f) => p.onSettingsChange({ exportNormalize: f.normalize, exportFadeMs: f.fadeMs })}
       />
-      <OptimizeDialog open={dialogs.isOpen('optimize')} selected={dialogs.arg<string[]>('optimize') ?? []} onClose={dialogs.closer('optimize')} onRun={p.onOptimize} />
+      <OptimizeDialog open={dialogs.isOpen('optimize')} selected={dialogs.arg<string[]>('optimize') ?? []} onClose={dialogs.closer('optimize')} onRun={p.onOptimize} referenceAudio={p.settings.referenceAudio} />
       <GlideDialog
         open={dialogs.isOpen('glidePitch')}
         onClose={dialogs.closer('glidePitch')}

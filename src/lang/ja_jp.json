@@ -443,6 +443,8 @@
   "settings.streamWorkers": "先を計算するスレッドの数",
   "settings.streamWorkersHelp": "先を計算するときに使用するスレッドの数です。0 にすると、CPU のコア数から自動で決めます。重い FX のトラックが多いときは増やしてください",
   "settings.groupVst": "VST",
+  "settings.referenceAudio": "読み込んだ音声をプロジェクトに含めない",
+  "settings.referenceAudioHelp": "音声ファイルの場所だけを保存し、プロジェクトと自動保存を小さくする。元のファイルを移動、削除すると開けなくなる",
 
   "editBar.pitchReset": "ピッチを戻す",
   "editBar.normalize": "ノーマライズ",
@@ -1076,6 +1078,8 @@
   "optimize.dropUnused": "使っていない元の音を消す",
   "optimize.run": "保存…",
   "optimize.job": "最適化中",
+  "optimize.audio": "音声",
+  "optimize.embedAudio": "すべての音声をプロジェクトに含める",
 
   "send.title": "センド（{name}）",
   "send.help": "このトラックの音（フェーダーのあと）を、ほかのトラックの入口へ送ります。リバーブなどを入れたトラックに送ると、複数のトラックで共有できます。下限にすると送りません。",

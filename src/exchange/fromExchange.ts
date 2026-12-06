@@ -168,12 +168,12 @@ export function fromExchange(x: XProject, audio: Map<string, Clip>, installed: r
 }
 
 /** 見つからなかった音声（missing のある Source）に音を割り当てる。ブロックの位置と範囲はそのまま */
-export function assignAudio(p: Project, source: string, clip: Clip, name: string): Project {
+export function assignAudio(p: Project, source: string, clip: Clip, name: string, path?: string): Project {
   // 新しい id にする（ピッチを変えた音や波形のキャッシュは元の音の id で引くので、同じ id のままだと仮の無音から作ったものが残る）
   const id = newId()
   return {
     ...p,
-    sources: p.sources.map((s) => (s.id === source ? { id, name, clip, duration: clip.channels[0].length / clip.sampleRate } : s)),
+    sources: p.sources.map((s) => (s.id === source ? { id, name, clip, duration: clip.channels[0].length / clip.sampleRate, ...(path ? { path } : {}) } : s)),
     blocks: p.blocks.map((b) => (b.source === source ? { ...b, source: id } : b)),
     // トラックの音源の音と、固定した音も同じ元の音を指していれば付け替える
     tracks: p.tracks.map((t) => (t.instrument?.sample === source || t.frozen?.source === source ? { ...t, ...(t.instrument?.sample === source ? { instrument: { ...t.instrument, sample: id } } : {}), ...(t.frozen?.source === source ? { frozen: { ...t.frozen, source: id } } : {}) } : t)),
@@ -203,4 +203,4 @@ export function matchAudio<F>(missing: string[], files: { path: string; file: F 
 }
 
 /** 見つからなかった音声にまとめて音を割り当てる（1 回の変更にする） */
-export const assignAudios = (p: Project, list: { source: string; clip: Clip; name: string }[]): Project => list.reduce((q, a) => assignAudio(q, a.source, a.clip, a.name), p)
+export const assignAudios = (p: Project, list: { source: string; clip: Clip; name: string; path?: string }[]): Project => list.reduce((q, a) => assignAudio(q, a.source, a.clip, a.name, a.path), p)

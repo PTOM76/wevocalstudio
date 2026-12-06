@@ -65,6 +65,7 @@ src/
   pitchCurveTools.ts  ピッチの一括操作（wevocal-lib の計算。WeVocalSynth と同じ）を、波形ブロックのピッチカーブにする。元の F0 との差を半音で持つ（ペンと同じ形）
   PitchToolBar.tsx  解析の欄のピッチの道具（平らにする、音程にそろえる、ビブラート、MIDI の当てはめ）。計算とダイアログは wevocal-lib（WeVocalSynth と同じ）。結果は波形ブロックのピッチカーブにする
   project.ts  プロジェクトの形（元の音声、トラック、波形ブロック）。音声は書き換えず、波形ブロックの値から再生と書き出しのたびに作る
+  projectFile.test.ts  projectFile.ts と storage/audioPath.ts のテスト（音声をパスで参照する保存と読み込み、相対パス）
   projectFile.ts  プロジェクトファイル（.wvst）の読み書き。先頭に JSON（トラック、波形ブロック、元の音の形）、そのあとに元の音の PCM を並べる
   projectTabs.test.ts  projectTabs.ts のテスト
   projectTabs.ts  プロジェクトのタブ。表示している 1 つは今の画面の状態（文書、ファイル、カーソル、表示）が持ち、ほかのタブは、そのときの状態を記録（TabRecord）に退避しておく。切り替えは、今の状態を退避して、選んだ記録を戻す
@@ -218,6 +219,8 @@ src/settings/items/
   SettingRow.tsx  項目の定義から設定画面の 1 行を作る（部品は PevenMUI の SettingRow。WeVocalSynth と同じ）
 
 src/storage/
+  audioPath.ts  プロジェクトファイルから見た音声ファイルの相対パスと、その逆（Windows と macOS のパス）
+  audioRef.ts  元の音をファイルに入れずにパスで参照する（ネイティブ版）。読み込んだ音声ファイルの場所と、パスからの読み込み
   autosave.ts  作業の自動保存と復元（IndexedDB。開いているタブすべて）。元の音は書き換えないので 1 回だけ書き、トラックと波形ブロックは変わるたびに書く。書き込みは Worker
   autosaveWorker.ts  自動保存の書き込みと読み出しをする Worker。数十〜百 MB の元の音の複製と保存を画面のスレッドから外す（WeVocalSynth と同じ）
   dataFolder.ts  設定と自動保存した作業を、指定したフォルダーにも写す（PWA を消しても戻せるように。処理は PevenMUI。WeVocalSynth と同じ）。画面と自動保存の Worker の両方から使う

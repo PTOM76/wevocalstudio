@@ -2,7 +2,7 @@
 import { canMidiInput } from '../useMidiInput'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Box, Button, Typography } from '@mui/material'
-import { listInputDevices, type InputDevice } from 'wevocal-lib'
+import { isNative, listInputDevices, type InputDevice } from 'wevocal-lib'
 import { AddonFolderRow, AddonSection, addonFolderSupported, Check, Choice, Group, KeymapEditor, LogRunRow, Row, pevenFont, type WindowMode } from 'pevenmui'
 import { EXTRACT_MODELS, isMdxModel, resolveModel, type VocalModel } from 'wevocalextractor/host'
 import { backendAllowed } from 'wevocalextractor/compat'
@@ -121,6 +121,7 @@ export function settingsPages({ draft, set, t, onClose, go, project }: { draft: 
           {S('rememberFolder')}
           {S('startFolder')}
           {S('recentFiles')}
+          {isNative() && S('referenceAudio')}
           {S('exchangeBlocks')}
           {S('exchangeFx')}
           {S('exchangeFxPrefer')}

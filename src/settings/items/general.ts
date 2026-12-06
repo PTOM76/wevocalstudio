@@ -7,6 +7,7 @@ import type { ExchangeBlocks } from '../../exchange/exchange'
 import { DEFAULT_REAPER_PITCH_MAP, type ReaperPitchMap } from '../../exchange/reaperPitch'
 import type { ReaperFxPrefer } from '../../exchange/reaperBuiltin'
 import type { RangeStyle } from '../../document/ProjectDocument'
+import { isNative } from 'wevocal-lib'
 import { check, choice, defineItems, number, value } from './define'
 
 /** Ctrl+S で行うこと（もう一方は Ctrl+Shift+S になる） */
@@ -107,6 +108,8 @@ export const file = defineItems('file', {
     ],
   }),
   recentFiles: check(true, { label: 'settings.recentFiles', help: 'settings.recentFilesHelp' }),
+  // プロジェクトと自動保存に、読み込んだ音声を入れずに場所だけを書く（既定はネイティブ版で参照、PWA 版で埋め込み）
+  referenceAudio: check(isNative(), { label: 'settings.referenceAudio', help: 'settings.referenceAudioHelp' }),
   // ほかの DAW（REAPER など）へ書き出すときの、加工した波形ブロックの渡し方（memo/daw-exchange.md）
   // ほかの DAW（REAPER）へ書き出すとき、FX の列も書く（VST と、ReaEQ に変える組み込みの EQ）
   exchangeFx: check(true, { label: 'settings.exchangeFx', help: 'settings.exchangeFxHelp' }),

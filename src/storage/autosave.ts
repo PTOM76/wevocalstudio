@@ -2,6 +2,7 @@
 import type { Clip } from 'wevocal-lib'
 import { DEFAULT_TEMPO, fillBlock, fillMidi, fillTrack, newProject, type MidiBlock, type Project, type Source } from '../project'
 import { slotKey } from 'pevenmui/web'
+import { readAudioAt } from './audioRef'
 import { markActivity } from 'pevenmui/debug'
 import type { AutosaveMessage, AutosaveReply } from './autosaveWorker'
 
@@ -17,7 +18,8 @@ const FORMAT = 3
 /** タブ 1 つ分 */
 interface TabMeta {
   fileName: string
-  sources: { id: string; name: string; sampleRate: number }[]
+  /** `path` のあるものは音声を書かず、そのファイルから読み直す（設定の referenceAudio）。見つからなければ `channels` と `frames` で無音を置く */
+  sources: { id: string; name: string; sampleRate: number; path?: string; channels?: number; frames?: number }[]
   tempo?: Project['tempo']
   markers?: Project['markers']
   master: Project['master']
@@ -109,8 +111,10 @@ async function writeSource(s: Source) {
 }
 
 /** 今の作業（全タブ）を書く。元の音はまだ書いていないものだけ、どのタブでも使われなくなったものは消す */
-export async function saveAutosave(list: SavedTab[], active: number) {
-  for (const s of list.flatMap((x) => x.project.sources)) {
+/** `reference` なら、場所のわかる元の音は書かずに場所だけを書く */
+export async function saveAutosave(list: SavedTab[], active: number, reference = false) {
+  const isRef = (s: Source) => !!(reference && s.path && !s.missing)
+  for (const s of list.flatMap((x) => x.project.sources).filter((s) => !isRef(s))) {
     if (written.has(s.id) || writing.has(s.id)) continue
     writing.add(s.id)
     await writeSource(s).finally(() => writing.delete(s.id))
@@ -119,7 +123,7 @@ export async function saveAutosave(list: SavedTab[], active: number) {
   markActivity('autosave')
   const tabs = list.map(({ project: p, fileName }): TabMeta => ({
     fileName,
-    sources: p.sources.map((s) => ({ id: s.id, name: s.name, sampleRate: s.clip.sampleRate })),
+    sources: p.sources.map((s) => ({ id: s.id, name: s.name, sampleRate: s.clip.sampleRate, ...(isRef(s) ? { path: s.path, channels: s.clip.channels.length, frames: s.clip.channels[0].length } : {}) })),
     tempo: p.tempo,
     markers: p.markers,
     master: p.master,
@@ -129,7 +133,7 @@ export async function saveAutosave(list: SavedTab[], active: number) {
     end: p.end,
   }))
   send({ type: 'put', key: metaKey(), value: { formatVersion: FORMAT, active, tabs } satisfies Meta })
-  const used = new Set(list.flatMap((x) => x.project.sources.map((s) => s.id)))
+  const used = new Set(list.flatMap((x) => x.project.sources.filter((s) => !isRef(s)).map((s) => s.id)))
   const unused = [...written].filter((id) => !used.has(id))
   if (unused.length) {
     send({ type: 'delete', keys: unused.map(sourceKey) })
@@ -159,9 +163,16 @@ async function loadTab(meta: TabMeta): Promise<SavedTab> {
       const channels = values[index]
       if (!channels?.length) return
       const clip: Clip = { sampleRate: s.sampleRate, channels }
-      sources.push({ id: s.id, name: s.name, clip, duration: channels[0].length / s.sampleRate })
+      sources.push({ id: s.id, name: s.name, clip, duration: channels[0].length / s.sampleRate, ...(s.path ? { path: s.path } : {}) })
       written.add(s.id)
     })
+  }
+  // 場所だけを書いた元の音は、そのファイルから読み直す。読めなければ無音を置き、あとから割り当てる
+  for (const s of meta.sources) {
+    if (!s.path || !s.frames || sources.some((x) => x.id === s.id)) continue
+    const clip = await readAudioAt(s.path)
+    if (clip) sources.push({ id: s.id, name: s.name, clip, duration: clip.channels[0].length / clip.sampleRate, path: s.path })
+    else sources.push({ id: s.id, name: s.name, clip: { sampleRate: s.sampleRate, channels: Array.from({ length: s.channels ?? 1 }, () => new Float32Array(s.frames!)) }, duration: s.frames / s.sampleRate, missing: s.path })
   }
   // 元の音が読めなかった波形ブロックは除く
   const blocks = meta.blocks.filter((b) => sources.some((s) => s.id === b.source)).map(fillBlock)

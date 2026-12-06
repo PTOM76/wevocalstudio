@@ -11,6 +11,8 @@ export interface OptimizeOptions {
   trim: boolean
   /** どの波形ブロックも使っていない元の音を消す */
   dropUnused: boolean
+  /** 場所だけを書く設定（referenceAudio）でも、すべての音声をファイルに入れる（ほかのパソコンに渡すとき） */
+  embedAudio?: boolean
 }
 
 /** 波形ブロックが使う範囲の前後に残す余白（秒）。ピッチや速度の処理が前後の音を少し読むため */
@@ -46,7 +48,8 @@ function trimSources(p: Project): Project {
     // ほとんど切れないなら、そのまま（複製と誤差を避ける）
     if (a <= 0 && z >= s.clip.channels[0].length) continue
     const clip = { sampleRate: rate, channels: s.clip.channels.map((c) => c.slice(a, z)) }
-    cut.set(s.id, { source: { ...s, clip, duration: clip.channels[0].length / rate }, from: a / rate })
+    // 切った音は元のファイルと中身が違うので、場所を外して音声をファイルに入れる
+    cut.set(s.id, { source: { ...s, path: undefined, clip, duration: clip.channels[0].length / rate }, from: a / rate })
   }
   if (!cut.size) return p
   return {

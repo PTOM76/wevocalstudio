@@ -443,6 +443,8 @@
   "settings.streamWorkers": "Look-ahead threads",
   "settings.streamWorkersHelp": "Number of threads used for look-ahead processing. Set to 0 to choose automatically from the number of CPU cores. Increase it when many tracks have heavy FX.",
   "settings.groupVst": "VST",
+  "settings.referenceAudio": "Don't store audio in the project",
+  "settings.referenceAudioHelp": "Saves only the location of each audio file, keeping projects and autosave small. Moving or deleting the files breaks the link",
 
   "editBar.pitchReset": "Reset pitch",
   "editBar.normalize": "Normalize",
@@ -1076,6 +1078,8 @@
   "optimize.dropUnused": "Remove unused sources",
   "optimize.run": "Save…",
   "optimize.job": "Optimizing",
+  "optimize.audio": "Audio",
+  "optimize.embedAudio": "Store all audio in the project",
 
   "send.title": "Sends ({name})",
   "send.help": "Sends this track's sound (after the fader) to the input of another track. Send to a track with a reverb to share it among tracks. At the minimum, nothing is sent.",
